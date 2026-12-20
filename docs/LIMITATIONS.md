@@ -9,7 +9,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
   - **Vários monitores:** o código mapeia cada tela para a saída DXGI certa, mas só um monitor existia no teste.
   - **Escala de tela (DPI) acima de 100%:** a conversão DIP → pixels físicos está implementada, mas não foi testada. O alinhamento do cursor em 125%/150% pode estar errado.
 - **AMD AMF e Intel Quick Sync:** os argumentos estão implementados e o teste de encoders os detecta. Nesta máquina eles falham, como esperado (não há GPU AMD/Intel), e o fallback funciona. A codificação real nessas GPUs **não foi verificada**.
-- **Instalador não executado.** O `Smoove-0.1.0-setup-x64.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta  passou no teste automatizado do app empacotado.
+- **Instalador não executado.** O `Smoove-0.1.0-setup-x64.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta `win-unpacked` passou no teste automatizado do app empacotado.
 - **Sem assinatura de código.** O Windows SmartScreen mostra um aviso na primeira execução do instalador.
 
 ## Gravação
