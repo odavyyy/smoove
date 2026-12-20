@@ -7,7 +7,7 @@
 import type { ExportJob, ExportProgress } from '@shared/ipc';
 import type { WorkerApi } from '../../preload/worker';
 import { buildScene } from '../render/scene';
-import { renderFrame, webcamTimeFor } from '../render/compositor';
+import { renderFrame, webcamTimeFor, registerCursorImage } from '../render/compositor';
 import { Mp4FrameSource } from '../media/mp4source';
 import { outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
 import { buildAudioGraph, speechToOutput, type MixStream } from '@core/audio/mixgraph';
@@ -63,7 +63,9 @@ async function run(job: ExportJob): Promise<void> {
   if (webcam && job.edit.webcam.background.mode !== 'none' && job.assets.available) {
     try { masker = new MaskMaker((await createSegmenter(job.assets)).segmenter); } catch (e) { api.send('log', `segmenter unavailable: ${(e as Error).message}`); }
   }
-  const images = await loadImages([job.edit.canvas.background.imageDataUrl].filter((x): x is string => !!x));
+  const images = await loadImages([job.edit.canvas.background.imageDataUrl, job.edit.cursor.imageDataUrl].filter((x): x is string => !!x));
+  const curImg = job.edit.cursor.imageDataUrl ? images.get(job.edit.cursor.imageDataUrl) : undefined;
+  if (curImg) registerCursorImage(job.edit.cursor.imageDataUrl!, curImg);
 
   // ---------- audio ------------------------------------------------------
   progress({ phase: 'audio' });

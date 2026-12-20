@@ -11,3 +11,4 @@ playwright-report/
 .bench/
 resources/models/*.tflite
 resources/models/*.task
+.shots

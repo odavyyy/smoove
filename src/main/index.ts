@@ -17,6 +17,7 @@ import { listProjects, loadProject, saveManifest, projectsRoot, renameProject, t
 import { RecordingSession, recoverSession, type FinalizeMedia, type MediaKind } from './capture/session';
 import { resolveTarget, physicalDisplays, prewarmCapture, invalidateCaptureCache, type SourceSpec } from './capture/targets';
 import { hookAvailable } from './capture/input';
+import { nowEpoch } from './capture/clock';
 import { startExport, cancelExport, registerExportIpc, exportTmpDir, exportActive } from './export/manager';
 
 registerSchemePrivileges();
@@ -198,6 +199,9 @@ function userPresets(): Preset[] {
 function registerIpc(): void {
   registerExportIpc();
 
+  // renderer streams stamp their marks in main's clock (offset measured by ping)
+  ipcMain.on('clock:now', (e) => { e.returnValue = nowEpoch(); });
+
   handle('app:info', async () => {
     const ff = await resolveFfmpeg(getSettings().ffmpegPath || undefined);
     return {
@@ -273,7 +277,7 @@ function registerIpc(): void {
   handle('hud:status', () => rec?.status ?? null);
 
   // ---- projects ----
-  handle('projects:list', () => { const l = listProjects(); l.forEach((p) => allowPath(p.dir)); return l; });
+  handle('projects:list', () => listProjects().map((p) => { allowPath(p.dir); return { ...p, thumbnail: p.thumbnail ? `${mediaUrl(p.thumbnail)}?v=${Date.parse(p.updatedAt)}` : null }; }));
   handle('projects:load', (_e, dir: string) => {
     allowPath(dir);
     const p = loadProject(dir);
@@ -434,6 +438,15 @@ app.whenReady().then(() => {
   // track is discarded by the recorder; FFmpeg captures the screen.
   session.defaultSession.setDisplayMediaRequestHandler((_req, cb) => {
     desktopCapturer.getSources({ types: ['screen'] }).then((src) => cb({ video: src[0], audio: 'loopback' })).catch(() => cb({}));
+  });
+
+  // Local-first: the app itself never talks to the network. This also stops
+  // libraries' own telemetry (MediaPipe tries to POST usage logs to Google).
+  // Links the user clicks open in the system browser, outside this session.
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, cb) => {
+    const local = /^(https?|wss?):\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//.test(d.url);
+    if (!local) log.info('blocked network request', d.url.split('?')[0]);
+    cb({ cancel: !local });
   });
 
   registerIpc();

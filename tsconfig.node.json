@@ -15,5 +15,5 @@
     "baseUrl": ".",
     "paths": { "@core/*": ["src/core/*"], "@shared/*": ["src/shared/*"] }
   },
-  "include": ["src/main/**/*", "src/preload/**/*", "src/core/**/*", "src/shared/**/*", "electron.vite.config.ts", "tests/**/*", "vitest*.config.ts"]
+  "include": ["src/main/**/*", "src/preload/**/*", "src/core/**/*", "src/shared/**/*", "electron.vite.config.ts", "tests/unit/**/*", "tests/integration/**/*", "vitest*.config.ts"]
 }

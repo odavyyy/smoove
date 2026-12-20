@@ -66,6 +66,8 @@ const api = {
     recover: (dir: string) => inv<{ dir: string; manifest: ProjectManifest }>('projects:recover', dir),
     openFolder: () => inv('projects:openFolder'),
   },
+  /** Main-process epoch clock (ms), synchronous so round-trip is minimal. */
+  clockNow: () => ipcRenderer.sendSync('clock:now') as number,
   analysis: { pcm: (dir: string, rel: string) => inv<ArrayBuffer>('analysis:pcm', dir, rel) },
   presets: {
     list: () => inv<Preset[]>('presets:list'),

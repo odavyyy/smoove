@@ -21,7 +21,7 @@ export const BRANDING = {
   credits: {
     derivedFrom: { name: 'Mouse Studio', author: 'moego0', url: 'https://github.com/moego0/Mouse-Studio', license: 'MIT' },
   },
-  /** UI palette. Mirrored as CSS custom properties in renderer/app/styles/tokens.css. */
+  /** UI palette. Applied to CSS custom properties at startup (renderer/app/main.ts). */
   colors: {
     accent: '#7CF2C2',
     accentStrong: '#3EE0A6',
