@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+release/
+_reference/
+coverage/
+*.log
+.DS_Store
+test-results/
+playwright-report/
+.bench/
+resources/models/*.tflite
+resources/models/*.task

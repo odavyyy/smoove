@@ -1,0 +1,126 @@
+/**
+ * Presets: named partial bundles of edit / export / recording settings.
+ * Built-ins are read-only; user presets are saved by the main process and can
+ * be exported/imported as `.smoove-preset.json`.
+ */
+import type { EditState } from '@shared/project';
+import type { ExportSettings } from '../export/encoders';
+import { deepMerge, type DeepPartial } from './manifest';
+
+export interface RecordingSettings {
+  fps: number;
+  /** Output scale of the captured screen: 1 = native. */
+  scale: number;
+  captureBackend: 'auto' | 'ddagrab' | 'gdigrab';
+  includeSystemAudio: boolean;
+  countdown: number;
+  livePreview: boolean;
+}
+
+export interface Preset {
+  kind: 'smoove-preset';
+  version: 1;
+  id: string;
+  name: string;
+  description: string;
+  builtIn?: boolean;
+  edit?: DeepPartial<EditState>;
+  export?: DeepPartial<ExportSettings>;
+  recording?: Partial<RecordingSettings>;
+}
+
+export const BUILTIN_PRESETS: Preset[] = [
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-demo', builtIn: true,
+    name: 'Demonstração de software',
+    description: 'Zoom por movimento e clique, cursor suave, sem webcam.',
+    edit: {
+      zoom: { enabled: true, motion: { enabled: true, zoom: 1.8 }, click: { enabled: true } },
+      cursor: { smoothing: 0.6, size: 32 },
+      webcam: { enabled: false },
+    },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-tutorial', builtIn: true,
+    name: 'Tutorial',
+    description: 'Zoom mais forte nos cliques, cursor grande com brilho e som de clique.',
+    edit: {
+      zoom: { motion: { zoom: 2, dwell: 0.4 }, click: { left: { enabled: true, zoom: 2.3, hold: 1.8 } } },
+      cursor: { size: 38, glow: { enabled: true }, sound: { enabled: true, preset: 'soft' } },
+    },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-presentation', builtIn: true,
+    name: 'Apresentação',
+    description: 'Movimentos lentos e discretos; zoom só quando o mouse para.',
+    edit: {
+      zoom: { motion: { enabled: false }, idle: { enabled: true, after: 1.5, action: 'zoomIn', zoom: 1.6 }, click: { enabled: false } },
+      cursor: { smoothing: 0.8, shape: 'dot' },
+    },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-webcam', builtIn: true,
+    name: 'Gravação com webcam',
+    description: 'Webcam circular com rastreamento facial e zoom ao falar.',
+    edit: {
+      webcam: {
+        enabled: true, shape: 'circle', size: 0.28,
+        faceTracking: { enabled: true }, voiceZoom: { enabled: true }, voiceGlow: { enabled: true },
+      },
+    },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-nowebcam', builtIn: true,
+    name: 'Gravação sem webcam',
+    description: 'Apenas tela e áudio.',
+    edit: { webcam: { enabled: false } },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-4k', builtIn: true,
+    name: 'Vídeo 4K',
+    description: 'Exporta 3840×2160 a 60 fps em HEVC de alta qualidade.',
+    export: { container: 'mp4', codec: 'hevc', width: 3840, height: 2160, fps: 60, video: { rateControl: 'quality', quality: 85, speed: 'quality' } },
+    recording: { fps: 60 },
+  },
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-social', builtIn: true,
+    name: 'Redes sociais (vertical)',
+    description: '9:16, 1080×1920, zoom forte e webcam no topo.',
+    edit: {
+      canvas: { aspect: '9:16', padding: 4 },
+      zoom: { motion: { zoom: 2.2 } },
+      webcam: { x: 0.5, y: 0.16, size: 0.22 },
+    },
+    export: { container: 'mp4', codec: 'h264', width: 1080, height: 1920, fps: 30, video: { rateControl: 'quality', quality: 74 } },
+  },
+];
+
+export function applyPresetToEdit(edit: EditState, p: Preset): EditState {
+  // segments are never touched by presets
+  const { segments } = edit;
+  return { ...deepMerge(edit, p.edit ?? {}), segments };
+}
+
+export class PresetError extends Error {}
+
+/** Validate an imported preset file. Strips unknown top-level keys. */
+export function parsePreset(raw: unknown): Preset {
+  if (typeof raw !== 'object' || raw === null) throw new PresetError('Arquivo de preset inválido.');
+  const r = raw as Record<string, unknown>;
+  if (r.kind !== 'smoove-preset') throw new PresetError('Não é um preset do Smoove (campo "kind").');
+  if (r.version !== 1) throw new PresetError(`Versão de preset não suportada: ${String(r.version)}.`);
+  if (typeof r.name !== 'string' || !r.name.trim()) throw new PresetError('Preset sem nome.');
+  const obj = (v: unknown) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : undefined);
+  // `segments` and manual keyframes are project-specific — never imported via presets
+  const edit = obj(r.edit) as Preset['edit'];
+  if (edit) { delete (edit as Record<string, unknown>).segments; if (edit.zoom) delete (edit.zoom as Record<string, unknown>).manual; }
+  return {
+    kind: 'smoove-preset', version: 1,
+    id: typeof r.id === 'string' && r.id ? r.id : `user-${Date.now().toString(36)}`,
+    name: r.name.trim().slice(0, 80),
+    description: typeof r.description === 'string' ? r.description.slice(0, 300) : '',
+    edit,
+    export: obj(r.export) as Preset['export'],
+    recording: obj(r.recording) as Preset['recording'],
+  };
+}

@@ -1,0 +1,101 @@
+# Arquitetura do Smoove
+
+## Princípios
+
+1. **Captura bruta separada de efeitos.** Na gravação ficam só o vídeo da tela sem cursor, a webcam, o mic, o áudio do sistema e as trilhas de dados: cursor, cliques e marcação de tempo. Zoom, cursor estilizado, rastreamento facial e VAD são calculados depois e podem ser refeitos sem gravar de novo.
+2. **Renderização determinística.** `renderFrame(projeto, t)` é uma função pura. A trajetória da câmera, a do cursor suavizado e o recorte da webcam são **pré-calculados** sobre a linha do tempo inteira, com passo fixo. Prévia, *scrub* e exportação produzem o mesmo quadro para o mesmo `t`, o que corrige o bug nº 1 do original.
+3. **Nada de controle morto.** Uma funcionalidade só aparece na interface quando funciona. O que não está pronto fica listado em `LIMITATIONS.md`.
+4. **Local-first.** Nenhum dado sai da máquina. Os modelos de IA são empacotados com o app, sem CDN.
+
+## Os quatro estágios
+
+```
+1. Captura original   FFmpeg (ddagrab/gdigrab) + MediaRecorder + uiohook  →  projeto/media, projeto/tracks
+2. Prévia processada  renderer do editor: <video> + renderFrame() em Canvas 2D, em tempo real
+3. Composição final   janela oculta de render: WebCodecs decodifica quadro a quadro + renderFrame()
+4. Exportação         RGBA bruto → stdin do FFmpeg → encoder testado (NVENC/AMF/QSV/x264/…)
+```
+
+A prévia ao vivo durante a gravação é opcional, roda numa janela HUD separada e não toca no processo de captura.
+
+## Processos
+
+| Processo | Responsabilidade |
+|---|---|
+| **main** (`src/main`) | Janelas, IPC, gravação (FFmpeg), hook de entrada (uiohook), atalhos globais, projetos em disco, sondagem de encoders, logs |
+| **renderer da UI** (`src/renderer/app`) | Início, gravação, editor, webcam, áudio, efeitos, exportação, configurações |
+| **janela de render** (`src/renderer/worker`) | Oculta, sem UI. Decodifica, compõe e envia quadros direto ao FFmpeg pelo próprio preload, sem passar pelo main. Uma exportação pesada não congela a UI |
+| **overlay** (`src/renderer/overlay`) | Seleção de região em tela cheia transparente |
+| **hud** (`src/renderer/hud`) | Barra flutuante durante a gravação: tempo, pausar, parar e prévia ao vivo opcional |
+
+## Módulos
+
+```
+src/shared/     branding.ts, tipos do projeto, contrato IPC, configurações padrão
+src/core/       TypeScript puro, sem DOM nem Node, testado com Vitest
+  time/         timeline.ts (segmentos, velocidade, speed ramp, mapeamentos)
+  camera/       solver.ts (zoom por movimento, inatividade, clique e manual) + spring.ts + easing.ts
+  cursor/       smoothing.ts (suavização offline), style.ts (presets)
+  webcam/       faceframing.ts (rosto → recorte suavizado), voicezoom.ts
+  audio/        vad.ts (VAD por DSP), mix plan
+  export/       encoders.ts (catálogo + construtor de argumentos FFmpeg), presets.ts
+  project/      manifest.ts (esquema, validação, migração), clock.ts (época → tempo de mídia)
+src/main/       index.ts, windows.ts, ipc.ts, ffmpeg/{path,probe,run}.ts, capture/{screen,input,window-rect}.ts,
+                project/store.ts, logger.ts, hotkeys.ts, settings.ts, protocol.ts
+src/preload/    index.ts (API da UI), worker.ts (API do encoder para a janela de render)
+src/renderer/   app/ (UI), render/ (compositor Canvas 2D compartilhado), analysis/ (rosto, VAD), worker/, overlay/, hud/
+```
+
+## Formato do projeto
+
+```
+<Documentos>/Smoove/Projects/<nome>-<id>/
+  project.json          manifesto: esquema, gravação, edição, versão do app
+  media/screen.mp4      tela sem cursor, H.264, GOP = fps
+  media/webcam.webm     webcam (VP8/VP9)
+  media/mic.webm        microfone (Opus)
+  media/system.webm     áudio do sistema (loopback), quando suportado
+  tracks/cursor.json    [{t,x,y}] em segundos de mídia da tela e pixels do vídeo
+  tracks/clicks.json    [{t,x,y,button,dur}]
+  tracks/face.json      gerado pela análise
+  tracks/vad.json       gerado pela análise
+```
+
+### Sincronização
+Cada fluxo registra uma lista de **intervalos ativos** `{epochStart, epochEnd, mediaStart}` em milissegundos de época, com precisão abaixo de 1 ms (`performance.timeOrigin + performance.now()`):
+
+- **Tela:** o início real do primeiro quadro é estimado pelo `-progress` do FFmpeg, com `época_recebida − out_time` e o mínimo das primeiras amostras. Isso remove a latência de inicialização.
+- **Webcam, mic e sistema:** evento `start` e `pause`/`resume` do MediaRecorder.
+- **Eventos de entrada:** gravados em época.
+
+Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`: `t → época` (pelos intervalos da tela) `→ tempo da webcam` (pelos intervalos da webcam). Há ainda um ajuste manual de sincronia por trilha no editor.
+
+## Solver de câmera (auto zoom)
+
+1. **Alvos por modo**, amostrados a 60 Hz no tempo da fonte:
+   - *Movimento*: janela deslizante da atividade do cursor. Se a caixa da atividade cabe na viewport com zoom, aproxima no centro dela. O recentro só acontece quando o cursor sai da zona segura (distância mínima). Afasta quando a atividade se espalha, depois do tempo de permanência.
+   - *Inatividade*: cursor parado por mais de N segundos dispara a ação escolhida: aproximar, manter, voltar ao original ou congelar o acompanhamento.
+   - *Clique*: cada tipo (esquerdo, direito, meio, duplo) tem zoom, duração e ativação próprios.
+   - *Manual*: keyframes com posição, zoom, duração, curva e tempo de transição.
+   - Prioridade: manual > clique > inatividade > movimento > neutro. Os modos podem ser ligados e desligados de forma independente.
+   - Como a análise é offline, o solver pode **antecipar** o movimento (*lookahead*).
+2. **Suavização**: mola criticamente amortecida com passo fixo e velocidades distintas para aproximar e afastar. Keyframes manuais usam a curva escolhida, sem mola.
+3. **Bordas**: limitar ao quadro, livre (mostra o fundo) ou elástico.
+
+## Exportação
+
+- `encoders.ts` define, para cada codec (H.264, HEVC, AV1, VP9, ProRes, GIF), os candidatos em ordem de preferência e como traduzir os modos de qualidade (CRF/CQ/QP/bitrate), presets, perfis e pixel format para cada encoder.
+- `probe.ts` testa cada encoder de verdade, com `testsrc2` → 15 quadros → `-f null`, e guarda em cache (versão do FFmpeg + driver) o resultado e o motivo da falha.
+- O FFmpeg é encerrado pelo stdin ou por `kill` no cancelamento, e o arquivo parcial é apagado.
+- O progresso combina os quadros compostos (render) e o `-progress pipe:1` (encoder), mostrando FPS, velocidade e ETA. O uso de CPU vem de `app.getAppMetrics()` e o de GPU de `nvidia-smi`, quando presente.
+
+## O que é acelerado de verdade pela GPU
+
+| Operação | Onde roda |
+|---|---|
+| Captura (ddagrab) e codificação NVENC/AMF/QSV | GPU (D3D11 → encoder, sem cópia para a CPU, quando o encoder é de hardware) |
+| Decodificação do vídeo fonte na exportação | GPU via WebCodecs, quando o Chromium oferece decodificador de hardware |
+| Composição Canvas 2D (transformações, recorte, sombra, desenho de vídeo) | GPU (Skia) |
+| Leitura do quadro composto (`getImageData`) | **Cópia GPU → CPU obrigatória** para alimentar o FFmpeg |
+| Detecção facial e segmentação | GPU (WebGL delegate) quando disponível, senão CPU (WASM) |
+| VAD e mixagem de áudio | CPU (são baratos) |
