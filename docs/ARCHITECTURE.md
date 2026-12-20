@@ -26,24 +26,37 @@ A prévia ao vivo durante a gravação é opcional, roda numa janela HUD separad
 | **renderer da UI** (`src/renderer/app`) | Início, gravação, editor, webcam, áudio, efeitos, exportação, configurações |
 | **janela de render** (`src/renderer/worker`) | Oculta, sem UI. Decodifica, compõe e envia quadros direto ao FFmpeg pelo próprio preload, sem passar pelo main. Uma exportação pesada não congela a UI |
 | **overlay** (`src/renderer/overlay`) | Seleção de região em tela cheia transparente |
-| **hud** (`src/renderer/hud`) | Barra flutuante durante a gravação: tempo, pausar, parar e prévia ao vivo opcional |
+| **hud** (`src/renderer/hud`) | Barra flutuante durante a gravação (tempo, pausar, parar, cancelar), excluída da captura com `setContentProtection`. A prévia ao vivo opcional fica na tela Gravar |
+| **watchdog** | Electron em modo Node, um por segmento de captura: encerra o FFmpeg se o processo principal morrer |
 
 ## Módulos
 
 ```
-src/shared/     branding.ts, tipos do projeto, contrato IPC, configurações padrão
+src/shared/     branding.ts, project.ts (tipos), defaults.ts, ipc.ts (contrato)
 src/core/       TypeScript puro, sem DOM nem Node, testado com Vitest
-  time/         timeline.ts (segmentos, velocidade, speed ramp, mapeamentos)
-  camera/       solver.ts (zoom por movimento, inatividade, clique e manual) + spring.ts + easing.ts
-  cursor/       smoothing.ts (suavização offline), style.ts (presets)
-  webcam/       faceframing.ts (rosto → recorte suavizado), voicezoom.ts
-  audio/        vad.ts (VAD por DSP), mix plan
-  export/       encoders.ts (catálogo + construtor de argumentos FFmpeg), presets.ts
-  project/      manifest.ts (esquema, validação, migração), clock.ts (época → tempo de mídia)
-src/main/       index.ts, windows.ts, ipc.ts, ffmpeg/{path,probe,run}.ts, capture/{screen,input,window-rect}.ts,
-                project/store.ts, logger.ts, hotkeys.ts, settings.ts, protocol.ts
+  math/         easing.ts, spring.ts, track.ts (trilhas amostradas)
+  time/         timeline.ts (segmentos, velocidade, rampas, mapeamentos), clock.ts (época ↔ tempo de mídia)
+  camera/       solver.ts (zoom por movimento, clique, inatividade e manual)
+  cursor/       smoothing.ts (suavização determinística, cliques)
+  webcam/       framing.ts (rosto + voz → recorte suavizado)
+  audio/        vad.ts (VAD por DSP), mixgraph.ts (filter_complex do FFmpeg)
+  export/       encoders.ts (catálogo + argumentos), job.ts (linha de comando da exportação)
+  project/      manifest.ts (validação/mescla), presets.ts
+  capture/      tracks.ts (eventos brutos → trilhas de cursor e cliques)
+src/main/       index.ts (janelas, IPC, atalhos, permissões, bloqueio de rede), settings.ts, protocol.ts, logger.ts
+  ffmpeg/       path.ts, probe.ts, run.ts
+  capture/      screen.ts (FFmpeg + watchdog), input.ts (uiohook), targets.ts (telas/janelas/regiões), session.ts (sessão, lock, recuperação), clock.ts
+  project/      store.ts
+  export/       manager.ts (janela oculta de render, métricas)
 src/preload/    index.ts (API da UI), worker.ts (API do encoder para a janela de render)
-src/renderer/   app/ (UI), render/ (compositor Canvas 2D compartilhado), analysis/ (rosto, VAD), worker/, overlay/, hud/
+src/renderer/
+  app/          main.ts, store.ts (estado + desfazer), controls.ts + panels.ts (inspetor por esquema),
+                player.ts (prévia), timeline.ts, capture.ts (webcam/mic/sistema), views/
+  render/       scene.ts, compositor.ts (renderFrame compartilhado pela prévia e pela exportação)
+  media/        mp4source.ts (mp4box + WebCodecs, quadro exato)
+  analysis/     vision.ts (MediaPipe), run.ts, vad.worker.ts
+  audio/        clicks.ts
+  worker/ hud/ overlay/
 ```
 
 ## Formato do projeto

@@ -1,0 +1,58 @@
+# Limitações conhecidas e o que ainda não foi testado
+
+Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo não está aqui nem em [TESTING](#como-foi-testado), não presuma que funciona.
+
+## Plataforma
+
+- **Só Windows.** A captura usa `ddagrab` (Desktop Duplication) ou `gdigrab`, que existem apenas no Windows. Não há captura para macOS ou Linux. O catálogo de encoders lista VideoToolbox (macOS), mas nunca foi executado.
+- **Testado em uma única máquina:** Windows 11 Pro, NVIDIA RTX 5060 Ti, **um** monitor 1920×1080 com escala de **100%**.
+  - **Vários monitores:** o código mapeia cada tela para a saída DXGI certa, mas só um monitor existia no teste.
+  - **Escala de tela (DPI) acima de 100%:** a conversão DIP → pixels físicos está implementada, mas não foi testada. O alinhamento do cursor em 125%/150% pode estar errado.
+- **AMD AMF e Intel Quick Sync:** os argumentos estão implementados e o teste de encoders os detecta. Nesta máquina eles falham, como esperado (não há GPU AMD/Intel), e o fallback funciona. A codificação real nessas GPUs **não foi verificada**.
+- **Sem assinatura de código.** O Windows SmartScreen mostra um aviso na primeira execução do instalador.
+
+## Gravação
+
+- **Captura de janela** grava o **retângulo da janela na tela**: o que estiver por cima dela também aparece, e mover a janela durante a gravação não é acompanhado.
+- **A região** é escolhida no monitor onde está o mouse.
+- **Áudio do sistema** usa a captura de loopback do Chromium (`getDisplayMedia` com `audio: 'loopback'`). Ela foi testada só com dispositivos falsos do Chromium, **não com o áudio real do Windows**.
+- **Webcam e microfone** foram testados de ponta a ponta com os dispositivos falsos do Chromium. Uma câmera e um microfone reais não foram usados nos testes automatizados.
+- **Webcam e áudio começam cerca de 0,35 s depois da tela**, porque só são iniciados quando a captura de tela confirma o primeiro quadro. O alinhamento usa os relógios, então o resultado fica sincronizado, mas esse trecho inicial não tem webcam nem áudio.
+- **Início da gravação:** do clique até a captura começar, leva de 1 a 4 s (inicialização do NVENC e enumeração das saídas DXGI na primeira vez). A tela mostra "Preparando a captura…" enquanto isso.
+- **Recuperação após travamento:** a tela é recuperada até o último fragmento gravado (perde no máximo cerca de 1 s). Para webcam e áudio após uma queda, o início é presumido igual ao da tela, porque as marcas de pausa se perdem. Se houve pausas, eles podem ficar dessincronizados e precisam do ajuste manual em **Áudio → Sincronia**.
+- **Prévia ao vivo** mostra a captura crua em baixa taxa (10 fps), **sem** os efeitos. Os efeitos aparecem no editor.
+
+## Análise
+
+- **Detecção de voz (VAD):** algoritmo próprio de DSP (energia por banda, piso de ruído adaptativo, planura espectral, harmonicidade). Foi validado com sinais sintéticos (voz simulada, ruído, cliques de teclado) e com tons. **Não foi avaliado com um conjunto de falas reais em ambientes ruidosos.**
+- **Rastreamento de rosto:** o pipeline (MediaPipe FaceDetector, 10 amostras por segundo) roda e foi testado, mas os vídeos de teste não têm rostos. A qualidade do enquadramento com uma pessoa real **não foi avaliada**.
+- **Remoção/desfoque do fundo da webcam:** a segmentação roda na prévia e na exportação, inclusive no app empacotado. A qualidade da borda não foi avaliada com pessoas reais.
+
+## Editor e exportação
+
+- **Rampas de velocidade no áudio:** o vídeo acelera de forma contínua, mas o áudio de um trecho com rampa usa a **velocidade média** do trecho. Em rampas longas, voz e imagem podem se afastar um pouco no meio do trecho.
+- **A prévia pode pular quadros** se a decodificação não acompanhar a reprodução. A exportação nunca pula quadros.
+- **O histórico de desfazer** não é salvo: ao fechar o projeto, ele se perde (as edições continuam salvas).
+- **Desempenho da exportação:** na máquina de teste, 1080p roda a cerca de 3,8× o tempo real (ver [BENCHMARKS.md](BENCHMARKS.md)). O gargalo é a cópia de cada quadro da GPU para a CPU (`getImageData`), seguida da conversão RGBA → YUV na CPU pelo FFmpeg. Um caminho todo na GPU (WebCodecs `VideoEncoder`) não foi implementado.
+- **GIF** é exportado sem áudio, por definição.
+- **ProRes** é codificado na CPU (`prores_ks`).
+
+## Integração contínua
+
+- Os workflows do GitHub Actions foram escritos mas **nunca rodaram**: o repositório ainda não foi publicado. O job de exportação de ponta a ponta está marcado como não bloqueante até ter histórico verde nos runners hospedados, que não têm NVENC.
+
+## Como foi testado
+
+| Teste | Comando | O que cobre |
+|---|---|---|
+| Unitários (58) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor, VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio |
+| Teste real de encoders | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído |
+| Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
+| Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |
+| Dispositivos | `npx playwright test devices` | webcam + microfone + áudio do sistema (falsos) pela interface, sincronia, VAD e rosto automáticos |
+| Travamento | `npx playwright test recovery` | mata o processo principal no meio da gravação, verifica que o FFmpeg parou e recupera o projeto |
+| Interface | `npx playwright test shots` | todas as telas, reprodução, divisão, zoom manual, desfazer/refazer, análises, exportação pela interface |
+| App empacotado | `SMOOVE_EXE=… npx playwright test packaged` | FFmpeg incluído, modelos, hook do mouse e exportação com desfoque de fundo no build do electron-builder |
+| Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |
+
+> A gravação real move o ponteiro do mouse durante alguns segundos.
