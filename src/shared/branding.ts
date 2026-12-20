@@ -8,15 +8,15 @@ export const BRANDING = {
   productName: 'Smoove',
   tagline: 'Gravação de tela com zoom inteligente, cursor fluido e câmera que acompanha você.',
   version: '0.1.0',
-  appId: 'io.github.odavyy.smoove',
+  appId: 'io.github.odavyyy.smoove',
   developer: {
     name: 'oDavyy',
-    url: 'https://github.com/oDavyy',
+    url: 'https://github.com/odavyyy',
   },
   links: {
-    repository: 'https://github.com/oDavyy/smoove',
-    issues: 'https://github.com/oDavyy/smoove/issues',
-    releases: 'https://github.com/oDavyy/smoove/releases',
+    repository: 'https://github.com/odavyyy/smoove',
+    issues: 'https://github.com/odavyyy/smoove/issues',
+    releases: 'https://github.com/odavyyy/smoove/releases',
   },
   credits: {
     derivedFrom: { name: 'Mouse Studio', author: 'moego0', url: 'https://github.com/moego0/Mouse-Studio', license: 'MIT' },

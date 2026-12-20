@@ -1,5 +1,5 @@
 # Keep appId / productName in step with src/shared/branding.ts (see docs/BUILDING.md).
-appId: io.github.odavyy.smoove
+appId: io.github.odavyyy.smoove
 productName: Smoove
 copyright: Copyright © 2026 oDavyy · portions © 2026 moego0 (MIT)
 directories:
@@ -35,14 +35,18 @@ win:
       arch: [x64]
     - target: portable
       arch: [x64]
-  artifactName: ${productName}-${version}-setup-${arch}.${ext}
+    - target: zip
+      arch: [x64]
+  # zip: Smoove-x.y.z-win-x64.zip (the unpacked app, the build the automated test runs on)
+  artifactName: ${productName}-${version}-win-${arch}.${ext}
 nsis:
+  artifactName: ${productName}-Setup-${version}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   license: LICENSE
 portable:
-  artifactName: ${productName}-${version}-portable.${ext}
+  artifactName: ${productName}-${version}-portatil.${ext}
 # Never publish from a local build; releases are uploaded by CI only on a tag.
 publish: null

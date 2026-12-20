@@ -114,3 +114,41 @@ Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`
 | Captura com encoder de CPU (libx264) | ddagrab na GPU + `hwdownload` para a CPU |
 | Detecção facial e segmentação | GPU (WebGL delegate) quando disponível, senão CPU (WASM) |
 | VAD e mixagem de áudio | CPU (são baratos) |
+
+## Decisão de stack (20/12/2026)
+
+**Decidido:** interface em Electron e, quando necessário, núcleo nativo em Rust carregado via [napi-rs](https://napi.rs/), o mesmo modelo do Discord e do VS Code. O pipeline original do Mouse Studio (seek por quadro em `<video>`, `canvas.toBlob` JPEG, IPC, `-f mjpeg`) **não** foi portado.
+
+**Por que não Tauri agora:** o WebView2 limita o que este app usa no Chromium do Electron, ou seja captura de tela e áudio de loopback por `getDisplayMedia`, câmera, MediaPipe com GPU e WebCodecs. Além disso, trocar de runtime reaproveitaria menos do código atual. Vale revisitar quando o núcleo de captura e de exportação for nativo e a interface só precisar desenhar.
+
+Como cada diretriz está no código hoje:
+
+| Diretriz | Estado | Onde |
+|---|---|---|
+| Exportar sem seek/JPEG/mjpeg; decodificar com WebCodecs; quadros crus ao FFmpeg | **Feito.** `VideoDecoder` + mp4box, quadro exato; RGBA bruto no stdin do FFmpeg | `renderer/media/mp4source.ts`, `renderer/worker/main.ts` |
+| Compor em WebGL/WebGPU num worker | **Adiado, com medição.** A composição em Canvas 2D já roda na GPU e custa 0,3 ms/quadro em 1080p. O custo está na leitura GPU→CPU (≈6 ms) e no RGBA→YUV na CPU. Trocar para WebGL não muda isso. O próximo passo útil é converter para NV12 na GPU ou codificar com `VideoEncoder` do WebCodecs | `docs/BENCHMARKS.md` |
+| Encoder testado de verdade, com fallback explicado | **Feito**, inclusive AMF (`h264_amf`, `hevc_amf`, `av1_amf`), mas **AMF ainda não foi testado em hardware AMD**. O relatório de diagnóstico serve para isso | `main/ffmpeg/probe.ts`, `main/diagnostics.ts` |
+| gdigrab só como fallback | **Feito.** A captura principal é Desktop Duplication (`ddagrab`) → NVENC sem cópia | `main/capture/screen.ts` |
+| Captura abstrata para trocar sem reescrever | **Feito.** `CaptureBackend`; a sessão não sabe qual implementação usa | `main/capture/backend.ts` |
+| Módulo Rust (`/native`, napi-rs) com Windows Graphics Capture (crate `windows-capture`), sem cursor, e hook de mouse com timestamps de alta precisão | **Planejado, não iniciado.** Esta máquina não tem o toolchain do Rust. Hoje o hook é o `uiohook-napi`, com timestamps no relógio do processo principal (precisão de ~1 ms; ver `capture/clock.ts`) | — |
+| Zoom/cursor com suavização determinística por tempo, a mesma função na prévia e na exportação, com testes | **Feito.** Funções puras de `t` com passo fixo, sem lerp por quadro | `core/cursor/smoothing.ts`, `core/camera/solver.ts`, `tests/unit` |
+| VAD com Silero (onnxruntime-web), local | **Planejado.** Hoje o VAD é DSP próprio (energia, planura espectral, harmonicidade). Validado só com sinais sintéticos | `core/audio/vad.ts` |
+| Rosto com MediaPipe Face Landmarker | **Planejado.** Hoje usa o FaceDetector (BlazeFace), que dá caixa e 6 pontos | `renderer/analysis/vision.ts` |
+| Fundo da webcam com MediaPipe Image Segmenter (selfie) | **Feito** | `renderer/analysis/vision.ts` |
+| Gestos de mão (Gesture Recognizer/Hand Landmarker) | **Planejado, depois de rosto e VAD.** Ver abaixo | — |
+| Whisper | **Fora do escopo agora.** Não serve como VAD (é transcrição, pesado e com latência). Fica como recurso futuro opcional para legendas automáticas e corte de silêncios | — |
+
+### Plano do módulo nativo de captura
+
+1. Crate `native/smoove-capture` (napi-rs) que implementa `CaptureBackend` com a crate `windows-capture`.
+   - Cursor desligado (`CursorCaptureSettings::WithoutCursor`) e borda amarela desligada onde o Windows permitir.
+   - Quadros D3D11 entregues direto ao encoder de hardware.
+2. Hook de mouse no mesmo módulo, com `QueryPerformanceCounter` na thread do hook, convertido para o relógio de `capture/clock.ts`.
+3. Entra em `createCaptureBackend` como `'wgc'`. Hoje esse valor é recusado com uma mensagem clara, para não cair em silêncio em outro backend.
+4. Vantagem esperada sobre o ddagrab: captura de **janela** mesmo coberta por outra e acompanhando quando ela é movida, que hoje é uma limitação.
+
+### Gestos de mão (planejado)
+
+- Só **gestos específicos mantidos por cerca de 0,5 s com histerese**, nunca "qualquer movimento". Exemplos: mão aberta = zoom na webcam, punho = volta, joinha = marcador na linha do tempo.
+- Cada gesto é mapeável para uma ação e pode ser desligado individualmente.
+- Roda localmente, com a mesma pilha do Face Landmarker.

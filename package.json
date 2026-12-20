@@ -47,9 +47,9 @@
     "electron-winstaller": false,
     "electron@45.8.2": true
   },
-  "homepage": "https://github.com/oDavyy/smoove",
+  "homepage": "https://github.com/odavyyy/smoove",
   "repository": {
     "type": "git",
-    "url": "https://github.com/oDavyy/smoove.git"
+    "url": "https://github.com/odavyyy/smoove.git"
   }
 }

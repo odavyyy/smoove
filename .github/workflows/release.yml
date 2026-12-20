@@ -1,8 +1,9 @@
 name: Release
 
 # Runs only when a version tag (v*) is pushed. Creates a DRAFT release with the
-# Windows installer and the portable build; nothing is published until a
-# maintainer reviews the draft and publishes it by hand.
+# installer, the portable .exe, the .zip, the source code and SHA256SUMS.txt.
+# Nothing is published until a maintainer reviews the draft and publishes it by
+# hand. Release notes come from docs/releases/<tag>.md.
 on:
   push:
     tags: ['v*']
@@ -23,9 +24,24 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist
+      - name: Source zip and checksums
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'.TrimStart('v')
+          $dir = "release/$v"
+          git archive --format=zip --prefix="Smoove-$v/" -o "$dir/Smoove-$v-Source.zip" HEAD
+          $files = @("Smoove-Setup-$v.exe", "Smoove-$v-portatil.exe", "Smoove-$v-win-x64.zip", "Smoove-$v-Source.zip")
+          $lines = foreach ($f in $files) { "{0}  {1}" -f (Get-FileHash "$dir/$f" -Algorithm SHA256).Hash.ToLower(), $f }
+          Set-Content -Path "$dir/SHA256SUMS.txt" -Value $lines -Encoding ascii
+          Get-Content "$dir/SHA256SUMS.txt"
       - uses: softprops/action-gh-release@v2
         with:
           draft: true
+          name: Smoove ${{ github.ref_name }}
+          body_path: docs/releases/${{ github.ref_name }}.md
           files: |
-            release/*/Smoove-*-setup-x64.exe
-            release/*/Smoove-*-portable.exe
+            release/*/Smoove-Setup-*.exe
+            release/*/Smoove-*-portatil.exe
+            release/*/Smoove-*-win-x64.zip
+            release/*/Smoove-*-Source.zip
+            release/*/SHA256SUMS.txt

@@ -19,11 +19,18 @@ Cada etapa só foi dada como pronta depois de verificada. A coluna "Verificaçã
 | 13 | Empacotamento: NSIS + portátil, recursos fora do asar | ✅ | teste do app empacotado |
 | 14 | GitHub: README, licenças, CI, release em rascunho | ✅ escrito / ⏳ CI nunca rodou | repositório ainda não publicado |
 
+| 15 | Diagnóstico de encoders + build de teste + `CaptureBackend` | ✅ | e2e do diagnóstico; build Dev empacotado verificado |
+
 ## Próximos passos sugeridos
 
-1. Testar em monitores com escala 125%/150% e com dois monitores (alinhamento do cursor).
-2. Testar AMF e Quick Sync em GPUs AMD e Intel reais.
-3. Avaliar o VAD com gravações reais em ambientes ruidosos e ajustar os padrões.
-4. Codificar na GPU sem cópia: WebCodecs `VideoEncoder` a partir do canvas, com o FFmpeg só multiplexando. Isso elimina a etapa mais cara hoje (leitura do quadro + conversão RGBA → YUV na CPU).
-5. Áudio com rampa de velocidade contínua (hoje usa a velocidade média do trecho).
-6. Captura para macOS (ScreenCaptureKit) e Linux (PipeWire).
+A ordem segue a decisão de stack registrada em [ARCHITECTURE.md](ARCHITECTURE.md#decisão-de-stack-20122026).
+
+1. Rodar o relatório de diagnóstico numa máquina com GPU AMD (build de teste, `npm run dist:dev`) e corrigir o que aparecer. Fazer o mesmo com Intel.
+2. Testar em monitores com escala 125%/150% e com dois monitores (alinhamento do cursor).
+3. VAD com Silero (onnxruntime-web) no lugar do DSP atual, avaliado com gravações reais.
+4. Rosto com MediaPipe Face Landmarker no lugar do FaceDetector.
+5. Gestos de mão (Gesture Recognizer), só gestos mantidos com histerese, cada um desligável.
+6. Módulo nativo em Rust (napi-rs) com Windows Graphics Capture implementando `CaptureBackend` (exige o toolchain do Rust).
+7. Codificar sem cópia para a CPU: NV12 na GPU ou WebCodecs `VideoEncoder`, com o FFmpeg só multiplexando. Isso elimina a etapa mais cara hoje (leitura do quadro + RGBA → YUV na CPU).
+8. Áudio com rampa de velocidade contínua (hoje usa a velocidade média do trecho).
+9. Whisper (opcional, futuro): legendas automáticas e corte de silêncios.

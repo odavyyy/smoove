@@ -15,6 +15,7 @@ import path from 'node:path';
 import { run, ffmpegErrorSummary } from '../ffmpeg/run';
 import { isVerbose, logger } from '../logger';
 import { nowEpoch } from './clock';
+import type { CaptureBackend } from './backend';
 
 const log = logger('capture');
 
@@ -86,7 +87,8 @@ export function buildCaptureArgs(t: CaptureTarget, o: Pick<CaptureOptions, 'fps'
  * Recorder: one FFmpeg process per active stretch. Segments are fragmented MP4
  * so a crash mid-recording still leaves a playable file (recovery).
  */
-export class ScreenRecorder {
+/** FFmpeg implementation of CaptureBackend (see backend.ts). */
+export class ScreenRecorder implements CaptureBackend {
   private proc: ChildProcess | null = null;
   private plan: Plan | null = null;
   private segStartEst = 0;

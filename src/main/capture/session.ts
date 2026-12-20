@@ -12,6 +12,7 @@ import { PROJECT_SCHEMA, type ProjectManifest, type StreamInterval, type AudioSt
 import { defaultEditState } from '@shared/defaults';
 import { buildTracks, type RawClickIn, type RawMoveIn } from '@core/capture/tracks';
 import { ScreenRecorder, mediaDuration, mediaInfo, type CaptureTarget } from './screen';
+import { createCaptureBackend, type CaptureBackend } from './backend';
 import { InputTracker } from './input';
 import { nowEpoch } from './clock';
 import { newProjectDir, saveManifest, writeJsonAtomic, makeThumbnail } from '../project/store';
@@ -53,7 +54,7 @@ export class RecordingSession {
   readonly id: string;
   private readonly startedAt = new Date().toISOString();
   readonly dir: string;
-  private screen: ScreenRecorder;
+  private screen: CaptureBackend;
   private input = new InputTracker();
   private state: 'idle' | 'recording' | 'paused' | 'stopped' = 'idle';
   private chunkFiles = new Map<MediaKind, fs.WriteStream>();
@@ -70,7 +71,7 @@ export class RecordingSession {
     this.id = id;
     this.dir = dir;
     fs.mkdirSync(path.join(dir, 'capture'), { recursive: true });
-    this.screen = new ScreenRecorder(opts.target, {
+    this.screen = createCaptureBackend(opts.target, {
       ffmpeg: opts.ffmpeg, fps: opts.fps, scale: opts.scale, backend: opts.backend, encoders: opts.encoders, dir: path.join(dir, 'capture'),
     });
     this.screen.onFatal = (m) => this.onFatal?.(m);
@@ -191,7 +192,7 @@ export class RecordingSession {
 
 interface AssembleInput {
   dir: string; id: string; name: string; ffmpeg: string; target: CaptureTarget; fps: number; scale: number;
-  screen: Pick<ScreenRecorder, 'segments' | 'concat'>;
+  screen: Pick<CaptureBackend, 'segments' | 'concat'>;
   moves: RawMoveIn[]; clicks: RawClickIn[]; hookRate: number; media: FinalizeMedia[];
 }
 

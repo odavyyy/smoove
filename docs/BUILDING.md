@@ -11,7 +11,7 @@ Não é preciso instalar FFmpeg: o `ffmpeg-static` traz um executável. Para usa
 ## Passo a passo
 
 ```powershell
-git clone https://github.com/oDavyy/smoove.git   # link provisório
+git clone https://github.com/odavyyy/smoove.git
 ```
 ```powershell
 cd smoove
@@ -57,8 +57,9 @@ npm run dist
 ```
 
 Gera em `release/<versão>/`:
-- `Smoove-<versão>-setup-x64.exe`: instalador NSIS (escolhe a pasta e cria atalhos)
-- `Smoove-<versão>-portable.exe`: executável único, sem instalação
+- `Smoove-Setup-<versão>.exe`: instalador NSIS (escolhe a pasta e cria atalhos)
+- `Smoove-<versão>-portatil.exe`: executável único, sem instalação
+- `Smoove-<versão>-win-x64.zip`: a pasta do app compactada (é o que o teste do app empacotado roda)
 
 `npm run pack` gera só a pasta `release/<versão>/win-unpacked` (mais rápido, bom para testar). Para validar o pacote:
 
@@ -66,11 +67,31 @@ Gera em `release/<versão>/`:
 $env:SMOOVE_EXE = "$PWD\release\0.1.0\win-unpacked\Smoove.exe"; npx playwright test packaged
 ```
 
+## Build de teste (para quem vai testar em outro hardware)
+
+```powershell
+npm run dist:dev
+```
+
+Gera `release/<versão>-dev/SmooveDev-<versão>-portatil.exe` e `SmooveDev-<versão>-win-x64.zip`. É o mesmo app com três diferenças:
+
+- se chama **Smoove Dev**, mostra um selo Dev e guarda configurações e logs numa pasta própria, sem misturar com o Smoove normal;
+- o log detalhado vem ligado: cada comando do FFmpeg, com tempo e mensagens, vai para o log (no Smoove normal, ligue com a variável `SMOOVE_VERBOSE=1`);
+- não gera instalador.
+
+Para quem vai testar (por exemplo, numa placa AMD): abrir o portátil, ir em **Ajustes → Diagnóstico → Testar encoders e gerar relatório** e mandar o `.txt` que aparece em **Abrir pasta do relatório**. Se quiser testar também gravação e exportação, faça uma gravação curta e exporte antes de gerar o relatório: as últimas 300 linhas do log entram no arquivo. Nome de usuário, nome do computador e pasta pessoal são trocados por marcadores; nada é enviado sozinho.
+
+## Botões de download e banner do README
+
+- `node scripts/botoes.mjs`: gera os SVGs de `docs/botoes/` e o bloco de downloads entre `<!-- botoes:inicio -->` e `<!-- botoes:fim -->` nos dois READMEs, com a versão do `package.json` e o tamanho dos arquivos em `release/<versão>/`. Depois de testar os arquivos que vão ser publicados, mude `TESTADO` no script.
+- `npx electron scripts/banner.cjs`: gera `docs/banner.png` e `docs/banner.pt-BR.png` a partir de `docs/screenshots/editor.png`.
+- As notas da release ficam em `docs/releases/v<versão>.md`; o workflow de release as usa no rascunho.
+
 Os executáveis não são assinados. Para assinar, configure `CSC_LINK` e `CSC_KEY_PASSWORD` (veja a documentação do electron-builder).
 
 ## Mudar nome, desenvolvedor e links
 
-Os links para `github.com/oDavyy/smoove` são **provisórios**: o repositório ainda não existe. A fonte principal é `src/shared/branding.ts` (nome, desenvolvedor, links que aparecem no app). Como algumas ferramentas não leem TypeScript, os mesmos valores aparecem também em:
+Os links apontam para `github.com/odavyyy/smoove`, que ainda não foi criado. A fonte principal é `src/shared/branding.ts` (nome, desenvolvedor, links que aparecem no app). Como algumas ferramentas não leem TypeScript, os mesmos valores aparecem também em:
 
 | Arquivo | Campos |
 |---|---|

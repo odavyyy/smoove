@@ -4,6 +4,18 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ## [Não lançado]
 
+### Adicionado
+- **Ajustes → Diagnóstico:** testa cada encoder com 120 quadros reais e as duas capturas de tela e gera um único `.txt` anônimo (sistema, GPU e driver, versão do FFmpeg, comando exato, tempo, fps, mensagens do FFmpeg e motivo da falha em português), com botão para abrir a pasta.
+- Build de teste `npm run dist:dev` ("Smoove Dev", portátil + zip, pasta de dados própria, log detalhado ligado).
+- Modo de log detalhado (`SMOOVE_VERBOSE=1`): todos os comandos e mensagens do FFmpeg.
+- `CaptureBackend`: a gravação não depende mais da implementação da captura, preparando o módulo nativo (Windows Graphics Capture).
+- Release: `.zip`, código-fonte e `SHA256SUMS.txt` junto com o instalador e o portátil; notas em `docs/releases/`.
+
+### Alterado
+- Encoders AMD e Intel aparecem como "não testado em hardware AMD/Intel" na exportação e nos Ajustes.
+- Nomes dos arquivos: `Smoove-Setup-x.y.z.exe`, `Smoove-x.y.z-portatil.exe`, `Smoove-x.y.z-win-x64.zip`.
+- README em português e inglês (`README.en.md`), com banner e botões de download.
+
 ## [0.1.0] — 2026-12-20
 
 Primeira versão. Projeto derivado do [Mouse Studio](https://github.com/moego0/Mouse-Studio) (MIT); veja [NOTICE.md](NOTICE.md) para o que foi reaproveitado.

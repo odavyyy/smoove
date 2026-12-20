@@ -1,81 +1,125 @@
-<p align="center"><img src="resources/icon-256.png" width="96" alt=""></p>
+<p align="center">
+  <img src="docs/banner.pt-BR.png" alt="Smoove: gravação de tela com zoom automático, no seu próprio PC" width="100%">
+</p>
 
-<h1 align="center">Smoove</h1>
+# Smoove
 
-<p align="center">Gravação de tela com zoom inteligente, cursor fluido e câmera que acompanha você.<br>
-Tudo roda no seu computador: sem conta, sem upload, sem telemetria.</p>
+<p align="right">
+  <a href="README.en.md"><img src="docs/botoes/idioma-english.svg" alt="Read this page in English" width="190"></a>
+</p>
 
-<p align="center"><a href="#english">English below</a></p>
+<!-- botoes:inicio (gerado por scripts/botoes.mjs) -->
+<p align="center">
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-Setup-0.1.0.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v0.1.0)" width="330"></a>
+  &nbsp;&nbsp;
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v0.1.0)" width="330"></a>
+</p>
 
-![Editor](docs/screenshots/editor.png)
+<p align="center">
+  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · os arquivos publicados ainda não foram testados · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 210 MB</a> · <a href="../../releases/latest">todas as versões</a>
+</p>
+<!-- botoes:fim -->
 
-## O que faz
+O Smoove é um app para Windows que grava a tela, a webcam e o áudio e transforma isso num vídeo com zoom que segue o que você faz, cursor fluido e webcam que acompanha você. O movimento do mouse e os cliques são gravados como dados, separados do vídeo, então dá para mudar o visual do cursor, a suavização e os efeitos de clique **depois**, sem gravar de novo.
 
-- **Grava** a tela inteira, uma janela ou uma região, com webcam, microfone e áudio do sistema. Com GPU NVIDIA, a captura vai direto da GPU para o encoder (Desktop Duplication → NVENC), sem passar pela CPU. Nas outras placas, o app usa o encoder que passar no teste ou a CPU (libx264).
-- **Guarda o mouse separado do vídeo.** Cursor e cliques são registrados como dados, então dá para trocar o visual do cursor, suavizar o movimento e adicionar efeitos de clique depois, sem regravar.
-- **Zoom automático** que segue o que você faz: por movimento, por clique ou por inatividade, cada modo com seus próprios ajustes. Também dá para colocar zooms manuais na linha do tempo.
-- **Webcam inteligente:** bolha em vários formatos, fundo desfocado ou removido, rastreamento do rosto e zoom quando você fala. Tudo processado localmente com MediaPipe.
+Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
+
+> **A interface do app é em português.**
+>
+> **Versão 0.1.0, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
+
+## Funcionalidades
+
+- **Gravação**
+  - Tela inteira, janela ou região, com 24, 30 ou 60 fps e escala de resolução.
+  - Pausar e continuar, contagem regressiva, atalhos globais configuráveis e uma barra flutuante que não aparece no vídeo.
+  - Webcam, microfone e áudio do sistema gravados junto e sincronizados pelo relógio do app, com ajuste fino manual.
+  - Com placa NVIDIA, a imagem vai direto da GPU para o encoder (Desktop Duplication → NVENC), sem passar pela CPU. Nas outras placas, o app usa o encoder que passar no teste ou a CPU.
+- **Cursor:** 7 formas ou uma imagem sua, tamanho, contorno, sombra, brilho, suavização, inclinação no movimento e ocultar quando parado.
+- **Cliques:** efeitos por botão (onda, ondas, esfera, pressão, holofote) e sons de clique.
+- **Zoom automático**
+  - Três modos independentes: por movimento, por clique ou por inatividade, cada um com seus ajustes.
+  - Zooms manuais na linha do tempo, com curvas de easing.
+  - A prévia e o vídeo final usam a mesma função, então o zoom sai igual nos dois.
+- **Webcam**
+  - Bolha em círculo, squircle, arredondada ou retângulo, com espelho, borda, sombra e filtros.
+  - Fundo desfocado, colorido ou removido.
+  - Rastreamento do rosto e zoom quando você fala.
+  - Tudo processado no seu PC com MediaPipe.
 - **Detecção de voz local**, usada para o zoom ao falar e para abaixar a música quando há voz.
-- **Editor não destrutivo:** dividir, aparar, reordenar, velocidade e rampas de velocidade, desfazer/refazer, quadro a quadro. A prévia usa o mesmo motor da exportação: o que você vê é o que sai.
-- **Exporta** em H.264, HEVC, AV1, VP9, ProRes ou GIF. Cada encoder de hardware (NVIDIA, AMD, Intel) é testado de verdade antes de ser oferecido; se não funcionar, o app troca e explica por quê. Só o NVENC foi verificado numa GPU real até agora.
-- **Recupera** gravações interrompidas por travamento.
+- **Editor**
+  - Dividir, aparar, remover e reordenar trechos.
+  - Velocidade e rampas de velocidade, desfazer/refazer, quadro a quadro e zoom da linha do tempo.
+  - Trilha de música com volume, fades e repetição.
+- **Exportação**
+  - H.264, HEVC, AV1, VP9, ProRes ou GIF, com modos de qualidade, painel avançado, metadados e trecho.
+  - Progresso com fps, tempo restante, CPU, memória e GPU.
+  - Cada encoder de hardware (NVIDIA, AMD, Intel) é testado com uma codificação real antes de ser oferecido; se falhar, o app troca e explica por quê.
+  - **Só o NVENC foi verificado numa placa real.** AMD e Intel aparecem marcados como "não testado".
+- **Diagnóstico:** em **Ajustes → Diagnóstico**, um botão testa todos os encoders e a captura e gera um único `.txt` com o resultado, sem nome de usuário nem do computador. Nada é enviado: você manda o arquivo se quiser.
+- **Predefinições** (demo, tutorial, apresentação, 4K, redes sociais…), com importar e exportar.
+- **Recuperação:** se o app fechar no meio de uma gravação, ela é recuperada na próxima abertura.
 
-| | |
+## Telas
+
+| Editor | Gravar |
 |---|---|
-| ![Início](docs/screenshots/home.png) | ![Gravar](docs/screenshots/record.png) |
-| ![Exportar](docs/screenshots/export.png) | ![Ajustes](docs/screenshots/settings.png) |
+| ![Editor com zoom, cursor e webcam](docs/screenshots/editor.png) | ![Escolha da tela e dos dispositivos](docs/screenshots/record.png) |
+| **Exportar** | **Ajustes** |
+| ![Exportação concluída com fps, CPU e GPU](docs/screenshots/export.png) | ![Ajustes e teste de encoders](docs/screenshots/settings.png) |
 
-## Estado do projeto
+## Requisitos
 
-Versão **0.1.0**, testada em **uma máquina**: Windows 11, NVIDIA RTX 5060 Ti, um monitor 1080p em 100%. **Só funciona no Windows.** Escala de tela acima de 100%, vários monitores, GPUs AMD/Intel e áudio real do sistema ainda não foram testados. A lista completa está em [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- Windows 10 ou 11, 64 bits. **Testado só no Windows 11 Pro.** Não há versão para macOS nem Linux.
+- Para gravar e exportar pela GPU: placa NVIDIA com NVENC. **Testado só numa RTX 5060 Ti.** Placas AMD e Intel têm suporte no código, mas não foram testadas; sem GPU compatível, tudo roda na CPU.
+- O FFmpeg já vem junto. Não é preciso instalar nada além do app.
 
-## Baixar
+## Instalação
 
-Quando o repositório for publicado, as versões ficarão em [Releases](https://github.com/oDavyy/smoove/releases): o instalador (`Smoove-x.y.z-setup-x64.exe`) ou a versão portátil (`Smoove-x.y.z-portable.exe`). Os executáveis não são assinados, então o Windows SmartScreen avisa na primeira vez.
+Use os botões no topo ou a página de [Releases](../../releases).
 
-> Os links para github.com/oDavyy são provisórios: o repositório ainda não existe. Para trocá-los, veja [Mudar nome, desenvolvedor e links](docs/BUILDING.md#mudar-nome-desenvolvedor-e-links).
+| Arquivo | O que é | O arquivo publicado foi testado? |
+|---|---|---|
+| `Smoove-Setup-0.1.0.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
+| `Smoove-0.1.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Não** |
+| `Smoove-0.1.0-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Não** |
+
+Antes da publicação, uma compilação local desta versão passou nos testes automatizados (a pasta que vira o `.zip`), e o portátil local foi aberto e testou os encoders. Os arquivos gerados pelo GitHub ainda não foram executados.
+
+Os executáveis **não têm assinatura digital**, então o SmartScreen do Windows pode avisar ("Mais informações" e depois "Executar assim mesmo"). Antes disso, confira o arquivo com o `SHA256SUMS.txt` da release:
+
+```powershell
+Get-FileHash .\Smoove-0.1.0-win-x64.zip -Algorithm SHA256
+```
+
+## Privacidade
+
+- Sem conta, sem upload, sem telemetria. O app bloqueia qualquer conexão de rede, inclusive a telemetria que a biblioteca do MediaPipe tenta enviar.
+- Câmera e microfone só são abertos quando você escolhe um dispositivo.
+- Gravações, análises de voz e de rosto e os logs ficam no seu computador.
 
 ## Compilar
 
 ```powershell
-git clone https://github.com/oDavyy/smoove.git
+git clone https://github.com/odavyyy/smoove.git
 ```
 ```powershell
 cd smoove; npm install; npm run dev
 ```
 
-Detalhes, testes e geração do instalador em [docs/BUILDING.md](docs/BUILDING.md).
+Testes, instalador e build de teste (`npm run dist:dev`, com log detalhado) em [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Documentação
 
-- [Arquitetura](docs/ARCHITECTURE.md): processos, formato do projeto, sincronia, solver de câmera, o que roda na GPU de verdade
+- [Arquitetura](docs/ARCHITECTURE.md): processos, sincronia, solver de câmera, o que roda na GPU de verdade, decisão de stack
+- [Limitações e o que foi testado](docs/LIMITATIONS.md)
+- [Benchmarks](docs/BENCHMARKS.md)
 - [Análise do projeto de referência](docs/REFERENCE_ANALYSIS.md)
 - [Plano e estado](docs/IMPLEMENTATION_PLAN.md)
-- [Benchmarks](docs/BENCHMARKS.md)
-- [Limitações e cobertura de testes](docs/LIMITATIONS.md)
 - [Changelog](CHANGELOG.md)
 
 ## Licença e créditos
 
-MIT, veja [LICENSE](LICENSE). Projeto derivado do [Mouse Studio](https://github.com/moego0/Mouse-Studio), de moego0 (MIT); o que foi reaproveitado e o que mudou está em [NOTICE.md](NOTICE.md). O instalador inclui o FFmpeg (GPL), executado como programa separado: veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT, veja [LICENSE](LICENSE). Projeto derivado do [Mouse Studio](https://github.com/moego0/Mouse-Studio), de moego0 (MIT); o que foi reaproveitado e o que mudou está em [NOTICE.md](NOTICE.md). O app inclui o FFmpeg (GPL), executado como programa separado: veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Desenvolvido por [oDavyy](https://github.com/oDavyy).
-
----
-
-## English
-
-**Smoove** is a local-first screen recorder and editor for Windows. It records the screen, a window or a region together with webcam, microphone and system audio, and keeps mouse movement and clicks as data, so the cursor look, smoothing and click effects can be changed after recording.
-
-- Automatic zoom driven by mouse motion, clicks or inactivity (each mode tunable), plus manual zoom keyframes with easing.
-- Smart webcam: several bubble shapes, background blur or removal, face tracking and voice-driven zoom, all processed locally with MediaPipe. Voice activity detection is a local DSP algorithm.
-- Non-destructive editor: split, trim, reorder, speed and speed ramps, undo/redo, frame stepping. The preview uses the export renderer, so it matches the output.
-- With an NVIDIA GPU, capture goes straight from Desktop Duplication to NVENC without touching the CPU; other GPUs use whichever encoder passes the test, or libx264.
-- Export to H.264, HEVC, AV1, VP9, ProRes or GIF. Hardware encoders (NVIDIA NVENC, AMD AMF, Intel Quick Sync) are test-encoded before being offered; the app falls back and explains why when one fails. Only NVENC has been verified on real hardware so far.
-- Crash recovery for interrupted recordings. No network access at all: MediaPipe's own telemetry is blocked.
-
-**Status:** version 0.1.0, tested on a single machine (Windows 11, RTX 5060 Ti, one 1080p display at 100% scaling). Windows only. HiDPI, multiple monitors, AMD/Intel encoders and real system-audio loopback are untested; see [docs/LIMITATIONS.md](docs/LIMITATIONS.md) (Portuguese).
-
-**Build:** `npm install`, then `npm run dev`; `npm run dist` builds the NSIS installer and the portable executable. See [docs/BUILDING.md](docs/BUILDING.md).
-
-**License:** MIT. Derived from [Mouse Studio](https://github.com/moego0/Mouse-Studio) by moego0 (MIT); see [NOTICE.md](NOTICE.md). Bundles FFmpeg (GPL) as a separate executable; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Desenvolvido por [oDavyy](https://github.com/odavyyy).

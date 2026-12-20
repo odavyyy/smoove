@@ -8,8 +8,8 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 - **Testado em uma única máquina:** Windows 11 Pro, NVIDIA RTX 5060 Ti, **um** monitor 1920×1080 com escala de **100%**.
   - **Vários monitores:** o código mapeia cada tela para a saída DXGI certa, mas só um monitor existia no teste.
   - **Escala de tela (DPI) acima de 100%:** a conversão DIP → pixels físicos está implementada, mas não foi testada. O alinhamento do cursor em 125%/150% pode estar errado.
-- **AMD AMF e Intel Quick Sync:** os argumentos estão implementados e o teste de encoders os detecta. Nesta máquina eles falham, como esperado (não há GPU AMD/Intel), e o fallback funciona. A codificação real nessas GPUs **não foi verificada**.
-- **Instalador não executado.** O `Smoove-0.1.0-setup-x64.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta `win-unpacked` passou no teste automatizado do app empacotado.
+- **AMD AMF e Intel Quick Sync** (aparecem como "não testado" no app): os argumentos estão implementados e o teste de encoders os detecta. Nesta máquina eles falham, como esperado (não há GPU AMD/Intel), e o fallback funciona. Para validar, use o relatório de **Ajustes → Diagnóstico** numa máquina com essas placas (de preferência com o build de teste, `npm run dist:dev`). A codificação real nessas GPUs **não foi verificada**.
+- **Instalador não executado.** O instalador `Smoove-Setup-0.1.0.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta `win-unpacked` passou no teste automatizado do app empacotado.
 - **Sem assinatura de código.** O Windows SmartScreen mostra um aviso na primeira execução do instalador.
 
 ## Gravação
@@ -46,7 +46,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 | Teste | Comando | O que cobre |
 |---|---|---|
-| Unitários (58) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor, VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio |
+| Unitários (64) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor, VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio |
 | Teste real de encoders | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído |
 | Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
 | Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |
@@ -54,6 +54,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 | Travamento | `npx playwright test recovery` | mata o processo principal no meio da gravação, verifica que o FFmpeg parou e recupera o projeto |
 | Interface | `npx playwright test shots` | todas as telas, reprodução, divisão, zoom manual, desfazer/refazer, análises, exportação pela interface |
 | App empacotado | `SMOOVE_EXE=… npx playwright test packaged` | FFmpeg incluído, modelos, hook do mouse e exportação com desfoque de fundo no build do electron-builder |
+| Diagnóstico | `npx playwright test diagnostics` | relatório de encoders gerado de verdade, conteúdo e anonimização |
 | Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |
 
 > A gravação real move o ponteiro do mouse durante alguns segundos.
