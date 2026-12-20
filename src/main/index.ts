@@ -15,7 +15,7 @@ import { registerSchemePrivileges, handleMediaProtocol, allowPath, mediaUrl } fr
 import { getSettings, updateSettings } from './settings';
 import { listProjects, loadProject, saveManifest, projectsRoot, renameProject, trashProject, setProjectsRoot, writeJsonAtomic } from './project/store';
 import { RecordingSession, recoverSession, type FinalizeMedia, type MediaKind } from './capture/session';
-import { resolveTarget, physicalDisplays, type SourceSpec } from './capture/targets';
+import { resolveTarget, physicalDisplays, prewarmCapture, invalidateCaptureCache, type SourceSpec } from './capture/targets';
 import { hookAvailable } from './capture/input';
 import { startExport, cancelExport, registerExportIpc, exportTmpDir, exportActive } from './export/manager';
 
@@ -441,6 +441,8 @@ app.whenReady().then(() => {
   registerHotkeys();
   // warm the encoder probe in the background (cached per FFmpeg + driver)
   getProbe().then((p) => mainWin?.webContents.send('probe:ready', p)).catch((e) => log.warn('initial probe failed', (e as Error).message));
+  ffmpegPath().then(prewarmCapture).catch((e) => log.warn('capture prewarm failed', (e as Error).message));
+  for (const ev of ['display-added', 'display-removed', 'display-metrics-changed'] as const) screen.on(ev as 'display-added', () => invalidateCaptureCache());
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createMainWindow(); });
 });
 

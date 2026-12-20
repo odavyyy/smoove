@@ -137,3 +137,11 @@ export async function resolveTarget(ffmpeg: string, src: SourceSpec): Promise<Ca
   }
   return { rect, dda, label: src.label };
 }
+
+/** Enumerate DXGI outputs ahead of the first recording (it spawns FFmpeg once per output). */
+export async function prewarmCapture(ffmpeg: string): Promise<void> {
+  if (process.platform !== 'win32') return;
+  await listDdaOutputs(ffmpeg, screen.getAllDisplays().length);
+}
+/** Display topology changed: DXGI output indices may have moved. */
+export function invalidateCaptureCache(): void { ddaOutputs = null; }

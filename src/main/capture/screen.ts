@@ -52,7 +52,7 @@ export function buildCaptureArgs(t: CaptureTarget, o: Pick<CaptureOptions, 'fps'
   const scaled = ow !== w || oh !== h;
   const fps = String(Math.round(o.fps));
   const gop = String(Math.round(o.fps)); // 1 s GOP → fast editor seeks
-  const args = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-progress', 'pipe:1', '-stats_period', '0.1'];
+  const args = ['-hide_banner', '-loglevel', 'error', '-progress', 'pipe:1', '-stats_period', '0.1'];
   const hwEnc = encoder === 'h264_nvenc' || encoder === 'h264_amf';
 
   if (backend === 'ddagrab' && t.dda) {
