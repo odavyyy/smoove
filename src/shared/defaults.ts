@@ -77,9 +77,7 @@ export function defaultEditState(duration: number): EditState {
     audio: {
       mic: track(true),
       system: track(true),
-      webcamMic: track(true),
       music: { ...track(false, 0.35), offset: 0, loop: true, duckOnVoice: 0.5 },
-      preservePitch: true,
     },
     vad: { sensitivity: 0.5, minSpeech: 0.25, minSilence: 0.6 },
   };

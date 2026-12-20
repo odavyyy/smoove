@@ -232,10 +232,8 @@ export interface AudioTrackSettings {
 export interface AudioSettings {
   mic: AudioTrackSettings;
   system: AudioTrackSettings;
-  webcamMic: AudioTrackSettings;
   music: AudioTrackSettings & { file?: string; offset: number; loop: boolean; duckOnVoice: number };
   /** Keep pitch on sped-up segments (true) or chipmunk (false). */
-  preservePitch: boolean;
 }
 
 export interface EditState {
