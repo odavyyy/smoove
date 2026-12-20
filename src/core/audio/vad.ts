@@ -241,3 +241,23 @@ export function vadAt(v: VadData | null, t: number): { speaking: boolean; level:
   const i = Math.round(t * v.rate);
   return { speaking, level: v.level[i] ?? 0 };
 }
+
+/** Re-time VAD results computed in a stream's own media time into project time. */
+export function vadToProject(v: VadData, toProject: (m: number) => number, projectDuration: number): VadData {
+  const segments = v.segments
+    .map((s) => ({ start: toProject(s.start), end: toProject(s.end) }))
+    .filter((s) => s.end > 0 && s.start < projectDuration && s.end > s.start)
+    .map((s) => ({ start: Math.max(0, s.start), end: Math.min(projectDuration, s.end) }));
+  const n = Math.ceil(projectDuration * v.rate) + 1;
+  const level: number[] = new Array(n).fill(0);
+  // sample the stream envelope at the stream time matching each project sample
+  // (toProject is monotonic, so walk both with a moving pointer)
+  for (let i = 0; i < v.level.length; i++) {
+    const tp = toProject(i / v.rate);
+    const k = Math.round(tp * v.rate);
+    if (k >= 0 && k < n) level[k] = Math.max(level[k], v.level[i]);
+  }
+  // fill holes produced by rounding
+  for (let i = 1; i < n - 1; i++) if (level[i] === 0 && level[i - 1] > 0 && level[i + 1] > 0) level[i] = (level[i - 1] + level[i + 1]) / 2;
+  return { rate: v.rate, level, segments };
+}

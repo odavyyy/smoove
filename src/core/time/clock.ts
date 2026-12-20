@@ -51,3 +51,10 @@ export function intervalsFromMarks(marks: ReadonlyArray<{ start: number; end: nu
   }
   return out;
 }
+
+/** Inverse of projectToStream: a stream's media time → project (screen) time. */
+export function streamToProject(screen: CapturedStream, other: CapturedStream, m: number): number {
+  const epoch = mediaToEpoch(other.intervals, m - (other.offset ?? 0));
+  const p = epochToMedia(screen.intervals, epoch);
+  return p === null ? (epoch - (screen.intervals[0]?.epochStart ?? epoch)) / 1000 : p;
+}

@@ -160,6 +160,16 @@ export class RecordingSession {
     });
   }
 
+  /** App is quitting mid-recording: stop processes but keep files for recovery. */
+  interrupt(): void {
+    if (this.flushTimer) clearInterval(this.flushTimer);
+    this.input.stop();
+    this.flushInput();
+    this.inputLog.end();
+    this.screen.kill();
+    for (const ws of this.chunkFiles.values()) ws.end();
+  }
+
   /** Abort: kill everything and remove the project folder. */
   abort(): void {
     if (this.flushTimer) clearInterval(this.flushTimer);

@@ -1,0 +1,191 @@
+/**
+ * Export worker (hidden window). Decodes source frames with WebCodecs, renders
+ * each output frame with the same renderFrame() as the editor preview, and
+ * streams raw RGBA to FFmpeg's stdin. Runs in its own renderer process, so the
+ * UI stays responsive during long exports.
+ */
+import type { ExportJob, ExportProgress } from '@shared/ipc';
+import type { WorkerApi } from '../../preload/worker';
+import { buildScene } from '../render/scene';
+import { renderFrame, webcamTimeFor } from '../render/compositor';
+import { Mp4FrameSource } from '../media/mp4source';
+import { outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
+import { buildAudioGraph, speechToOutput, type MixStream } from '@core/audio/mixgraph';
+import { buildExportArgs, type AudioFileInput } from '@core/export/job';
+import { encoderInfo } from '@core/export/encoders';
+import { renderClickTrack, encodeWav } from '../audio/clicks';
+import { createSegmenter, MaskMaker } from '../analysis/vision';
+
+const api = (window as unknown as { smooveWorker: WorkerApi }).smooveWorker;
+let cancelled = false;
+let currentKill: (() => void) | null = null;
+api.onCancel(() => { cancelled = true; currentKill?.(); });
+
+function fileSource(path: string): Mp4FrameSource {
+  return new Mp4FrameSource((o, l) => api.readRange(path, o, l), api.fileSize(path));
+}
+
+async function loadImages(urls: string[]): Promise<Map<string, ImageBitmap>> {
+  const m = new Map<string, ImageBitmap>();
+  for (const u of urls) {
+    try { m.set(u, await createImageBitmap(await (await fetch(u)).blob())); } catch { /* ignore bad image */ }
+  }
+  return m;
+}
+
+async function run(job: ExportJob): Promise<void> {
+  cancelled = false;
+  const t0 = performance.now();
+  const s = job.settings;
+  const W = s.container === 'gif' ? s.width : s.width;
+  const H = s.height;
+  const fps = s.fps;
+  const segs = job.edit.segments;
+  const full = totalOut(segs);
+  const r0 = job.range ? Math.max(0, job.range.start) : 0;
+  const r1 = job.range ? Math.min(full, job.range.end) : full;
+  const total = Math.max(0, r1 - r0);
+  const totalFrames = Math.max(1, Math.ceil(total * fps));
+  const base: ExportProgress = { jobId: job.jobId, phase: 'preparing', frame: 0, totalFrames, renderFps: 0, etaSec: 0, elapsedSec: 0, encoder: job.encoderId, fallbackReason: job.fallbackReason };
+  const progress = (p: Partial<ExportProgress>) => api.send('progress', { ...base, ...p, elapsedSec: (performance.now() - t0) / 1000 });
+  progress({});
+
+  const enc = encoderInfo(job.encoderId);
+  if (!enc) throw new Error(`Encoder desconhecido: ${job.encoderId}`);
+
+  // ---------- sources ---------------------------------------------------
+  const screen = fileSource(job.media.screen);
+  await screen.init();
+  let webcam: Mp4FrameSource | null = null;
+  if (job.media.webcam && job.edit.webcam.enabled) { webcam = fileSource(job.media.webcam); await webcam.init(); }
+  base.decoderHw = screen.hardware === 'yes' ? 'WebCodecs (hardware)' : 'WebCodecs (software)';
+  let masker: MaskMaker | null = null;
+  if (webcam && job.edit.webcam.background.mode !== 'none' && job.assets.available) {
+    try { masker = new MaskMaker((await createSegmenter(job.assets)).segmenter); } catch (e) { api.send('log', `segmenter unavailable: ${(e as Error).message}`); }
+  }
+  const images = await loadImages([job.edit.canvas.background.imageDataUrl].filter((x): x is string => !!x));
+
+  // ---------- audio ------------------------------------------------------
+  progress({ phase: 'audio' });
+  const audioFiles: AudioFileInput[] = [];
+  const streams: MixStream[] = [];
+  const rec = job.project.manifest.recording;
+  // the range export trims the timeline to [r0, r1] by building a sub-edit
+  const subSegs = job.range ? clipSegments(segs, r0, r1) : segs;
+  const addStream = (path: string | undefined, stream: typeof rec.mic, settings: typeof job.edit.audio.mic, label: string) => {
+    if (!path || !stream || !settings.enabled) return;
+    audioFiles.push({ path });
+    streams.push({ inputIndex: audioFiles.length, stream, settings, label });
+  };
+  addStream(job.media.mic, rec.mic, job.edit.audio.mic, 'mic');
+  addStream(job.media.system, rec.system, job.edit.audio.system, 'system');
+  let music: Parameters<typeof buildAudioGraph>[0]['music'];
+  if (job.media.music && job.edit.audio.music.enabled) {
+    audioFiles.push({ path: job.media.music, loop: job.edit.audio.music.loop });
+    music = { inputIndex: audioFiles.length, settings: job.edit.audio.music };
+  }
+  let clicks: { inputIndex: number; volume: number } | undefined;
+  let clickWav: string | null = null;
+  if (job.edit.cursor.sound.enabled && job.project.clicks.length && s.container !== 'gif') {
+    const events = job.project.clicks.flatMap((c) => sourceToOutputs(subSegs, c.t).map((t) => ({ t, button: c.button })));
+    const buf = await renderClickTrack(events, total, job.edit.cursor.sound.preset);
+    if (buf) {
+      clickWav = `${job.tmpDir}/clicks-${job.jobId}.wav`;
+      api.writeFile(clickWav, encodeWav(buf));
+      audioFiles.push({ path: clickWav });
+      clicks = { inputIndex: audioFiles.length, volume: job.edit.cursor.sound.volume };
+    }
+  }
+  const speechOut = job.project.vad ? speechToOutput(subSegs, job.project.vad.segments) : undefined;
+  const graph = s.container === 'gif' ? null : buildAudioGraph({ screen: rec.screen, segments: subSegs, streams, music, clicks, speechOut, sampleRate: s.audio.sampleRate });
+
+  const args = buildExportArgs({ settings: s, encoder: enc, width: W, height: H, fps, duration: total, outPath: job.outPath, audioFiles: graph ? audioFiles : [], audioGraph: graph, appName: job.appName });
+  api.send('log', `ffmpeg ${args.join(' ')}`);
+  const ff = api.spawnEncoder(job.ffmpeg, args);
+  currentKill = () => ff.kill();
+  let encInfo: { fps?: number; speed?: string; bytes?: number } = {};
+  ff.onProgress((p) => { encInfo = { fps: Number(p.fps) || undefined, speed: p.speed, bytes: Number(p.total_size) || undefined }; });
+
+  // ---------- render loop -------------------------------------------------
+  const { scene } = buildScene(job.project, job.edit, W, H);
+  const canvas = new OffscreenCanvas(W, H);
+  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  let lastReport = 0;
+  const renderStart = performance.now();
+  try {
+    for (let f = 0; f < totalFrames; f++) {
+      if (cancelled) break;
+      const outT = r0 + f / fps;
+      const map = outputToSource(segs, outT);
+      const srcT = map.srcTime;
+      const frame = await screen.frameAt(srcT);
+      let camFrame: VideoFrame | null = null;
+      let mask: OffscreenCanvas | null = null;
+      if (webcam) {
+        camFrame = await webcam.frameAt(Math.max(0, webcamTimeFor(scene, srcT)));
+        if (camFrame && masker) mask = masker.mask(camFrame, Math.round(srcT * 1000));
+      }
+      renderFrame(ctx, scene, srcT, {
+        screen: frame, screenW: screen.width, screenH: screen.height,
+        webcam: camFrame, webcamW: camFrame?.displayWidth, webcamH: camFrame?.displayHeight,
+        webcamMask: mask, images,
+      });
+      const img = ctx.getImageData(0, 0, W, H);
+      await ff.write(new Uint8Array(img.data.buffer));
+      const now = performance.now();
+      if (now - lastReport > 250 || f === totalFrames - 1) {
+        lastReport = now;
+        const rf = (f + 1) / ((now - renderStart) / 1000);
+        progress({ phase: 'rendering', frame: f + 1, renderFps: rf, encodeFps: encInfo.fps, speed: encInfo.speed, bytes: encInfo.bytes, etaSec: (totalFrames - f - 1) / Math.max(0.01, rf) });
+      }
+    }
+  } catch (e) {
+    ff.kill();
+    throw e;
+  } finally {
+    screen.close();
+    webcam?.close();
+    await api.closeFiles();
+  }
+
+  if (cancelled) {
+    ff.kill();
+    await ff.end();
+    api.removeFile(job.outPath);
+    if (clickWav) api.removeFile(clickWav);
+    progress({ phase: 'cancelled' });
+    return;
+  }
+  progress({ phase: 'finalizing', frame: totalFrames });
+  const res = await ff.end();
+  if (clickWav) api.removeFile(clickWav);
+  if (res.code !== 0) {
+    api.removeFile(job.outPath);
+    throw new Error(`FFmpeg falhou (código ${res.code}): ${res.stderr.trim().split(/\r?\n/).slice(-3).join(' | ')}`);
+  }
+  progress({ phase: 'done', frame: totalFrames, outPath: job.outPath, bytes: api.exists(job.outPath) ? api.fileSize(job.outPath) : undefined, renderFps: totalFrames / ((performance.now() - renderStart) / 1000) });
+}
+
+/** Restrict a segment list to the output range [a, b] (for partial exports). */
+function clipSegments(segs: ExportJob['edit']['segments'], a: number, b: number) {
+  const out: typeof segs = [];
+  let acc = 0;
+  for (const s of segs) {
+    const d = totalOut([s]);
+    const s0 = Math.max(a, acc); const s1 = Math.min(b, acc + d);
+    if (s1 > s0) {
+      const src0 = outputToSource([s], s0 - acc).srcTime;
+      const src1 = outputToSource([s], s1 - acc).srcTime;
+      out.push({ ...s, srcStart: src0, srcEnd: src1, speedEnd: undefined });
+    }
+    acc += d;
+  }
+  return out;
+}
+
+api.onJob((job) => {
+  run(job as ExportJob).catch((e: Error) => {
+    api.send('error', { jobId: (job as ExportJob).jobId, message: e.message });
+  });
+});
+api.send('log', 'worker ready');
