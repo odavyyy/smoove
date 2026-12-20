@@ -51,6 +51,7 @@ interface LockState {
 
 export class RecordingSession {
   readonly id: string;
+  private readonly startedAt = new Date().toISOString();
   readonly dir: string;
   private screen: ScreenRecorder;
   private input = new InputTracker();
@@ -79,9 +80,11 @@ export class RecordingSession {
 
   private writeLock(): void {
     const lock: LockState = {
-      startedAt: new Date().toISOString(), name: this.opts.name, target: this.opts.target, fps: this.opts.fps, scale: this.opts.scale,
+      startedAt: this.startedAt, name: this.opts.name, target: this.opts.target, fps: this.opts.fps, scale: this.opts.scale,
       segments: this.screen.segments.map((s) => ({ file: path.basename(s.file), epochStart: s.epochStart })),
     };
+    const cur = this.screen.activeSegment;
+    if (cur) lock.segments.push({ file: path.basename(cur.file), epochStart: cur.epochStart });
     writeJsonAtomic(path.join(this.dir, '.recording'), lock);
   }
 
@@ -101,7 +104,8 @@ export class RecordingSession {
     }
     this.state = 'recording';
     this.stretchStart = nowEpoch();
-    this.flushTimer = setInterval(() => this.flushInput(), 1000);
+    this.writeLock();
+    this.flushTimer = setInterval(() => { this.flushInput(); if (this.state === 'recording') this.writeLock(); }, 1000);
   }
 
   /** Append new input events to the NDJSON log (crash safety). */
@@ -258,10 +262,11 @@ async function assembleProject(a: AssembleInput): Promise<ProjectManifest> {
   saveManifest(a.dir, manifest);
   await makeThumbnail(a.ffmpeg, a.dir, screenRel, Math.min(1, duration / 2));
   // keep raw capture files out of the way only after everything succeeded
+  // the project is complete now: drop the recovery lock first, then try to clean up
+  fs.rmSync(path.join(a.dir, '.recording'), { force: true });
   try {
-    fs.rmSync(path.join(a.dir, 'capture'), { recursive: true, force: true });
-    fs.rmSync(path.join(a.dir, '.recording'), { force: true });
-  } catch (e) { log.warn('could not clean capture dir', (e as Error).message); }
+    fs.rmSync(path.join(a.dir, 'capture'), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (e) { log.warn('could not clean capture dir (will stay until next cleanup)', (e as Error).message); }
   log.info('project assembled', { dir: a.dir, duration, segments: intervals.length, webcam: !!manifest.recording.webcam, mic: !!manifest.recording.mic });
   return manifest;
 }

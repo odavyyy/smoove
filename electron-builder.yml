@@ -1,0 +1,48 @@
+# Keep appId / productName in step with src/shared/branding.ts (see docs/BUILDING.md).
+appId: io.github.odavyy.smoove
+productName: Smoove
+copyright: Copyright © 2026 oDavyy · portions © 2026 moego0 (MIT)
+directories:
+  output: release/${version}
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+  - "!**/*.map"
+asar: true
+asarUnpack:
+  # executables / native modules must live outside the asar archive
+  - node_modules/ffmpeg-static/**
+  - node_modules/uiohook-napi/**
+extraResources:
+  - from: resources/models
+    to: models
+    filter: ["*.tflite"]
+  - from: node_modules/@mediapipe/tasks-vision/wasm
+    to: mediapipe-wasm
+  - from: resources/icon.png
+    to: icon.png
+  - from: LICENSE
+    to: LICENSE.txt
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: NOTICE.md
+    to: NOTICE.md
+win:
+  icon: resources/icon.png
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  artifactName: ${productName}-${version}-setup-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  license: LICENSE
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+# Never publish from a local build; releases are uploaded by CI only on a tag.
+publish: null

@@ -95,7 +95,9 @@ Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`
 |---|---|
 | Captura (ddagrab) e codificação NVENC/AMF/QSV | GPU (D3D11 → encoder, sem cópia para a CPU, quando o encoder é de hardware) |
 | Decodificação do vídeo fonte na exportação | GPU via WebCodecs, quando o Chromium oferece decodificador de hardware |
-| Composição Canvas 2D (transformações, recorte, sombra, desenho de vídeo) | GPU (Skia) |
-| Leitura do quadro composto (`getImageData`) | **Cópia GPU → CPU obrigatória** para alimentar o FFmpeg |
+| Composição Canvas 2D (transformações, recorte, sombra, desenho de vídeo) | GPU (Skia/Chromium), desde que o canvas **não** use `willReadFrequently` (isso força software; medido: 25 ms → 0,3 ms por quadro em 1080p, ver BENCHMARKS.md). Sem GPU disponível, o Chromium cai para software sozinho |
+| Leitura do quadro composto (`getImageData`) | **Cópia GPU → CPU obrigatória** para alimentar o FFmpeg (≈6 ms/quadro em 1080p na máquina de teste; hoje é a etapa mais cara) |
+| Conversão RGBA → YUV antes do encoder | **CPU** (swscale do FFmpeg), mesmo quando o encoder é de hardware |
+| Captura com encoder de CPU (libx264) | ddagrab na GPU + `hwdownload` para a CPU |
 | Detecção facial e segmentação | GPU (WebGL delegate) quando disponível, senão CPU (WASM) |
 | VAD e mixagem de áudio | CPU (são baratos) |

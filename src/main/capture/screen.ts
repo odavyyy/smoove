@@ -77,7 +77,8 @@ export function buildCaptureArgs(t: CaptureTarget, o: Pick<CaptureOptions, 'fps'
     case 'h264_mf': args.push('-c:v', 'h264_mf', '-hw_encoding', '1', '-rate_control', 'quality', '-quality', '85', '-scenario', 'display_remoting'); break;
     default: args.push('-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '18', '-pix_fmt', 'yuv420p'); break;
   }
-  args.push('-g', gop, '-r', fps, '-an', '-movflags', '+frag_keyframe+empty_moov', '-y', out);
+  // flush every packet: a crash loses at most the open fragment (1 GOP), not the I/O buffer
+  args.push('-g', gop, '-r', fps, '-an', '-movflags', '+frag_keyframe+empty_moov', '-flush_packets', '1', '-y', out);
   return args;
 }
 
@@ -129,6 +130,7 @@ export class ScreenRecorder {
       this.spawnEpoch = nowEpoch();
       this.segStartEst = Number.POSITIVE_INFINITY;
       const proc = spawn(this.opts.ffmpeg, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      if (proc.pid) captureWatchdog(proc.pid);
       let settled = false;
       let buf = '';
       const settle = (v: true | string) => { if (!settled) { settled = true; resolve(v); } };
@@ -197,6 +199,12 @@ export class ScreenRecorder {
     });
   }
 
+  /** The segment being written right now (for the crash-recovery lock). */
+  get activeSegment(): { file: string; epochStart: number } | null {
+    if (!this.proc || !this.pendingFile) return null;
+    return { file: this.pendingFile, epochStart: Number.isFinite(this.segStartEst) ? this.segStartEst : this.spawnEpoch };
+  }
+
   kill(): void { try { this.proc?.kill('SIGKILL'); } catch { /* ignore */ } this.proc = null; }
 
   /**
@@ -240,4 +248,24 @@ export async function mediaInfo(ffmpeg: string, file: string): Promise<{ width: 
     duration: d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0,
     hasAudio: /Stream #\S+.*Audio:/.test(r.stderr),
   };
+}
+
+/**
+ * If the app dies (crash, kill), Windows does not end child processes and
+ * FFmpeg would keep capturing the screen. A tiny watchdog (Electron running as
+ * Node) polls both PIDs: it kills FFmpeg when the app is gone, and exits by
+ * itself when FFmpeg ends normally.
+ */
+export function captureWatchdog(childPid: number): void {
+  const code = 'const [pp, cp] = process.argv.slice(1).map(Number);'
+    + 'const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };'
+    + 'const t = setInterval(() => { if (!alive(cp)) process.exit(0); if (!alive(pp)) { try { process.kill(cp); } catch {} process.exit(0); } }, 500);';
+  try {
+    const w = spawn(process.execPath, ['-e', code, String(process.pid), String(childPid)], {
+      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' }, stdio: 'ignore', windowsHide: true, detached: true,
+    });
+    w.unref();
+  } catch (e) {
+    log.warn('capture watchdog not started', (e as Error).message);
+  }
 }
