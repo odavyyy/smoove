@@ -11,7 +11,7 @@ Não é preciso instalar FFmpeg: o `ffmpeg-static` traz um executável. Para usa
 ## Passo a passo
 
 ```powershell
-git clone https://github.com/oDavyy/smoove.git
+git clone https://github.com/oDavyy/smoove.git   # link provisório
 ```
 ```powershell
 cd smoove
@@ -70,7 +70,17 @@ Os executáveis não são assinados. Para assinar, configure `CSC_LINK` e `CSC_K
 
 ## Mudar nome, desenvolvedor e links
 
-Tudo fica em `src/shared/branding.ts`. O `electron-builder.yml` repete `appId` e `productName` (o electron-builder não lê TypeScript), então altere os dois juntos. O ícone é `resources/icon.png` (1024×1024).
+Os links para `github.com/oDavyy/smoove` são **provisórios**: o repositório ainda não existe. A fonte principal é `src/shared/branding.ts` (nome, desenvolvedor, links que aparecem no app). Como algumas ferramentas não leem TypeScript, os mesmos valores aparecem também em:
+
+| Arquivo | Campos |
+|---|---|
+| `src/shared/branding.ts` | `productName`, `appId`, `developer`, `links` |
+| `package.json` | `author`, `homepage`, `repository` |
+| `electron-builder.yml` | `appId`, `productName`, `copyright` |
+| `LICENSE` | linha de copyright do desenvolvedor (a de moego0 deve ficar como está) |
+| `README.md`, `docs/BUILDING.md` | links do repositório e do perfil |
+
+O ícone é `resources/icon.png` (1024×1024).
 
 ## Publicar uma versão
 

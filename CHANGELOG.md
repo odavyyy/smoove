@@ -19,10 +19,10 @@ Primeira versão. Projeto derivado do [Mouse Studio](https://github.com/moego0/M
 - Detecção de voz local (DSP) usada para o zoom ao falar, o brilho na borda e para abaixar a música.
 - Editor com prévia idêntica à exportação, linha do tempo multipista, dividir, aparar, remover, reordenar, velocidade e rampa de velocidade, desfazer/refazer, avanço quadro a quadro e zoom da linha do tempo.
 - Trilha de música com volume, fades, repetição e redução automática quando há voz.
-- Exportação em H.264, HEVC, AV1, VP9, ProRes e GIF; NVENC, AMF, Quick Sync, Media Foundation ou CPU, com teste real de cada encoder e explicação quando há troca automática; modos de qualidade, painel avançado, metadados, trecho; progresso com fps, tempo restante, CPU, memória e GPU.
+- Exportação em H.264, HEVC, AV1, VP9, ProRes e GIF; NVENC, AMF, Quick Sync, Media Foundation ou CPU (AMF e Quick Sync ainda não verificados em GPUs reais), com teste real de cada encoder e explicação quando há troca automática; modos de qualidade, painel avançado, metadados, trecho; progresso com fps, tempo restante, CPU, memória e GPU.
 - Predefinições (demo, tutorial, apresentação, com e sem webcam, 4K, redes sociais), salvar a partir de um projeto, importar e exportar.
 - Recuperação de gravações interrompidas por travamento.
-- Instalador NSIS e versão portátil para Windows x64.
+- Instalador NSIS e versão portátil para Windows x64 (a versão portátil foi executada; o instalador foi gerado mas ainda não foi executado).
 
 ### Segurança e privacidade
 - Nenhuma requisição de rede sai do app; a telemetria do MediaPipe é bloqueada.

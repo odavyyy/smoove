@@ -5,6 +5,27 @@ import os from 'node:os';
 import path from 'node:path';
 import { makeFixture } from './fixture';
 
+/**
+ * Screenshots go into the README: replace local paths and live desktop
+ * thumbnails with neutral stand-ins so no personal content leaks.
+ */
+async function scrub(page: import('@playwright/test').Page): Promise<void> {
+  const repo = process.cwd();
+  await page.evaluate(([home, tmp, repo]) => {
+    const sub = (t: string) => t.split(repo).join('C:\\Smoove').split(tmp).join('C:\\Temp').split(home).join('C:\\Users\\voce');
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.nodeValue) n.nodeValue = sub(n.nodeValue);
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('[title]'))) el.title = sub(el.title);
+    const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+    const g = c.getContext('2d')!; const gr = g.createLinearGradient(0, 0, 320, 180);
+    gr.addColorStop(0, '#1d2230'); gr.addColorStop(1, '#2b3a4a'); g.fillStyle = gr; g.fillRect(0, 0, 320, 180);
+    g.fillStyle = '#3a4a5c'; g.fillRect(24, 22, 272, 14); g.fillRect(24, 50, 120, 100); g.fillRect(156, 50, 140, 100);
+    const neutral = c.toDataURL();
+    for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('.src-card > img, .source img, img[src^="data:image/png"]'))) if (img.width > 40) img.src = neutral;
+  }, [os.homedir(), os.tmpdir(), repo]);
+  await page.waitForTimeout(150);
+}
+
 test('screenshots of every view', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'smoove-shots-'));
   const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'smoove-ud-'));
@@ -65,9 +86,11 @@ test('screenshots of every view', async () => {
   fs.writeFileSync('.shots/export.json', JSON.stringify({ exists: fs.existsSync(out), size: fs.existsSync(out) ? fs.statSync(out).size : 0 }));
   await page.click('.rail button:has-text("Ajustes")');
   await page.waitForTimeout(8000);
+  await scrub(page);
   await page.screenshot({ path: '.shots/5-settings.png', fullPage: true });
   await page.click('.rail button:has-text("Gravar")');
   await page.waitForTimeout(3000);
+  await scrub(page);
   await page.screenshot({ path: '.shots/6-record.png' });
   fs.writeFileSync('.shots/errors.txt', errors.join('\n'));
   await app.close();
