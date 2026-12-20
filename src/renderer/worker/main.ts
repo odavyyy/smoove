@@ -111,29 +111,39 @@ async function run(job: ExportJob): Promise<void> {
   // ---------- render loop -------------------------------------------------
   const { scene } = buildScene(job.project, job.edit, W, H);
   const canvas = new OffscreenCanvas(W, H);
-  const ctx = canvas.getContext('2d', { alpha: false, willReadFrequently: true })!;
+  const ctx = canvas.getContext('2d', { alpha: false })!;
   let lastReport = 0;
   const renderStart = performance.now();
+  // per-stage wall time (ms), reported with the final progress for benchmarks
+  const st = { decode: 0, mask: 0, compose: 0, readback: 0, pipe: 0 };
+  let tm = 0;
+  const lap = (k: keyof typeof st) => { const n = performance.now(); st[k] += n - tm; tm = n; };
   try {
     for (let f = 0; f < totalFrames; f++) {
       if (cancelled) break;
       const outT = r0 + f / fps;
       const map = outputToSource(segs, outT);
       const srcT = map.srcTime;
+      tm = performance.now();
       const frame = await screen.frameAt(srcT);
       let camFrame: VideoFrame | null = null;
       let mask: OffscreenCanvas | null = null;
       if (webcam) {
         camFrame = await webcam.frameAt(Math.max(0, webcamTimeFor(scene, srcT)));
+        lap('decode');
         if (camFrame && masker) mask = masker.mask(camFrame, Math.round(srcT * 1000));
-      }
+        lap('mask');
+      } else lap('decode');
       renderFrame(ctx, scene, srcT, {
         screen: frame, screenW: screen.width, screenH: screen.height,
         webcam: camFrame, webcamW: camFrame?.displayWidth, webcamH: camFrame?.displayHeight,
         webcamMask: mask, images,
       });
+      lap('compose');
       const img = ctx.getImageData(0, 0, W, H);
+      lap('readback');
       await ff.write(new Uint8Array(img.data.buffer));
+      lap('pipe');
       const now = performance.now();
       if (now - lastReport > 250 || f === totalFrames - 1) {
         lastReport = now;
@@ -165,7 +175,7 @@ async function run(job: ExportJob): Promise<void> {
     api.removeFile(job.outPath);
     throw new Error(`FFmpeg falhou (código ${res.code}): ${res.stderr.trim().split(/\r?\n/).slice(-3).join(' | ')}`);
   }
-  progress({ phase: 'done', frame: totalFrames, outPath: job.outPath, bytes: api.exists(job.outPath) ? api.fileSize(job.outPath) : undefined, renderFps: totalFrames / ((performance.now() - renderStart) / 1000) });
+  progress({ phase: 'done', frame: totalFrames, outPath: job.outPath, bytes: api.exists(job.outPath) ? api.fileSize(job.outPath) : undefined, renderFps: totalFrames / ((performance.now() - renderStart) / 1000), stagesMs: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v / totalFrames])) });
 }
 
 /** Restrict a segment list to the output range [a, b] (for partial exports). */

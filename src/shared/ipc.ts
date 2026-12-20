@@ -40,6 +40,8 @@ export interface ExportProgress {
   decoderHw?: string;
   fallbackReason?: string;
   bytes?: number;
+  /** Average ms per frame for each pipeline stage (final event only). */
+  stagesMs?: Record<string, number>;
   /** Filled by main: resource usage while exporting. */
   cpuPercent?: number;
   memMB?: number;

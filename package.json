@@ -17,7 +17,7 @@
     "test:watch": "vitest",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "test:e2e": "npm run build && playwright test",
-    "bench": "node scripts/bench-export.mjs",
+    "bench": "node scripts/bench.mjs",
     "models": "node scripts/fetch-models.mjs",
     "postinstall": "node scripts/fetch-models.mjs --if-missing",
     "pack": "npm run build && electron-builder --dir",
