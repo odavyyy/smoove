@@ -1,4 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import { isVerbose, logger } from '../logger';
+
+const log = logger('ffmpeg');
 
 export interface RunResult { code: number | null; stdout: string; stderr: string; timedOut: boolean }
 
@@ -12,6 +15,7 @@ export function run(bin: string, args: string[], opts: { timeoutMs?: number; inp
       resolve({ code: -1, stdout: '', stderr: String((e as Error).message), timedOut: false });
       return;
     }
+    const t0 = Date.now();
     let stdout = '';
     let stderr = '';
     let timedOut = false;
@@ -19,7 +23,11 @@ export function run(bin: string, args: string[], opts: { timeoutMs?: number; inp
     proc.stderr?.on('data', (d) => { stderr += d.toString(); if (stderr.length > 2e5) stderr = stderr.slice(-1e5); });
     const timer = opts.timeoutMs ? setTimeout(() => { timedOut = true; proc.kill('SIGKILL'); }, opts.timeoutMs) : null;
     proc.on('error', (e) => { stderr += e.message; });
-    proc.on('close', (code) => { if (timer) clearTimeout(timer); resolve({ code, stdout, stderr, timedOut }); });
+    proc.on('close', (code) => {
+      if (timer) clearTimeout(timer);
+      if (isVerbose()) log.debug('run', { bin, args, code, timedOut, ms: Date.now() - t0, stderr: stderr.slice(-4000) });
+      resolve({ code, stdout, stderr, timedOut });
+    });
     if (opts.input) proc.stdin?.end(opts.input); else proc.stdin?.end();
   });
 }

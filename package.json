@@ -21,7 +21,8 @@
     "models": "node scripts/fetch-models.mjs",
     "postinstall": "node scripts/fetch-models.mjs --if-missing",
     "pack": "npm run build && electron-builder --dir",
-    "dist": "npm run build && electron-builder --win --publish never"
+    "dist": "npm run build && electron-builder --win --publish never",
+    "dist:dev": "npm run build && electron-builder --win portable zip --x64 --config electron-builder.dev.yml --publish never"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",

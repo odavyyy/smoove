@@ -97,7 +97,7 @@ export function settingsView(ctx: AppCtx): View {
             h('span.spacer'), h('span.small.muted', `Testado em ${new Date(r.createdAt).toLocaleString('pt-BR')}`)),
           h('table.list', h('thead', h('tr', h('th', 'Encoder'), h('th', 'Codec'), h('th', 'Tipo'), h('th', 'Estado'), h('th', '10 bits'), h('th', 'Detalhe'))),
             h('tbody', ...rows.map((e) => h('tr',
-              h('td', e.label), h('td', e.codec.toUpperCase()), h('td', e.hardware ? 'Hardware' : 'CPU'),
+              h('td', e.label, e.vendor === 'amd' || e.vendor === 'intel' ? h('span.small.muted', { style: 'display:block' }, `não testado em hardware ${e.vendor === 'amd' ? 'AMD' : 'Intel'}`) : null), h('td', e.codec.toUpperCase()), h('td', e.hardware ? 'Hardware' : 'CPU'),
               h('td', h('span.pill', { class: e.works ? 'ok' : 'bad' }, e.works ? 'Funciona' : e.compiled ? 'Falhou' : 'Ausente')),
               h('td', e.works ? (e.tenBit ? 'Sim' : 'Não') : '—'),
               h('td.reason', e.works ? `${e.ms} ms no teste` : e.reason ?? ''))))));
@@ -143,6 +143,33 @@ export function settingsView(ctx: AppCtx): View {
       list);
   }
 
+  function diagnostic(): HTMLElement {
+    const status = h('div');
+    let last = '';
+    const openBtn = btn('Abrir pasta do relatório', { icon: 'folder', cls: 'sm', onclick: () => void window.smoove.diag.openFolder(last) });
+    const runBtn = btn('Testar encoders e gerar relatório', { icon: 'cpu', cls: 'sm primary', onclick: async () => {
+      runBtn.disabled = true;
+      status.replaceChildren(h('div.row', h('div.progress', { style: 'width:200px' }, h('div')), h('span.small.muted', 'Preparando…')));
+      const off = window.smoove.diag.onProgress((p) => {
+        const bar = status.querySelector('.progress > div') as HTMLElement | null;
+        if (bar) bar.style.width = `${(p.done / p.total) * 100}%`;
+        const lbl = status.querySelector('span'); if (lbl) lbl.textContent = `Testando ${p.label} (${p.done}/${p.total})…`;
+      });
+      try {
+        const r = await window.smoove.diag.run();
+        last = r.file;
+        status.replaceChildren(h('div.notice', icon('ok'), h('span', 'Relatório gerado: ', h('code', r.file.split(/[\\/]/).pop() ?? ''), '. Abra a pasta e envie o arquivo para quem pediu o teste.')));
+        void window.smoove.diag.openFolder(r.file);
+      } catch (err) { status.replaceChildren(h('div.notice.error', icon('warn'), errorText(err))); }
+      off();
+      runBtn.disabled = false;
+    } }) as HTMLButtonElement;
+    return section('Diagnóstico',
+      h('p.small.muted', 'Testa cada encoder (NVIDIA, AMD, Intel, Media Foundation e CPU) com uma codificação real de 120 quadros, testa a captura de tela e gera um único arquivo .txt com o resultado, o comando usado, o tempo, o fps e as mensagens do FFmpeg. Nome de usuário, nome do computador e pasta pessoal são trocados por marcadores. Nada é enviado: você manda o arquivo se quiser.'),
+      info.devBuild ? h('p.small', { style: 'color:var(--accent)' }, 'Build de teste: o log detalhado está ligado.') : null,
+      h('div.row.wrap', { style: 'margin:12px 0' }, runBtn, openBtn), status);
+  }
+
   function privacy(): HTMLElement {
     const t = h('input', { type: 'checkbox', checked: s.privacy.analyzeFacesLocally, onchange: () => void update({ privacy: { analyzeFacesLocally: t.checked } }) });
     return section('Privacidade',
@@ -161,7 +188,7 @@ export function settingsView(ctx: AppCtx): View {
   }
 
   function refresh(): void {
-    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), hotkeys(), encoders(), presets(), privacy(), about());
+    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), hotkeys(), encoders(), diagnostic(), presets(), privacy(), about());
   }
 
   void (async () => {

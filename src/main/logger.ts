@@ -9,6 +9,12 @@ type Level = 'debug' | 'info' | 'warn' | 'error';
 let dir = '';
 let stream: fs.WriteStream | null = null;
 let day = '';
+let verbose = false;
+
+/** Verbose mode (test builds, or SMOOVE_VERBOSE=1): every FFmpeg command and its full stderr are logged. */
+export function setVerbose(v: boolean): void { verbose = v; }
+export function isVerbose(): boolean { return verbose; }
+export function currentLogFile(): string | null { return dir ? path.join(dir, `smoove-${new Date().toISOString().slice(0, 10)}.log`) : null; }
 
 export function initLogger(logDir: string): void {
   dir = logDir;

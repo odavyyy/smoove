@@ -13,7 +13,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { run, ffmpegErrorSummary } from '../ffmpeg/run';
-import { logger } from '../logger';
+import { isVerbose, logger } from '../logger';
 import { nowEpoch } from './clock';
 
 const log = logger('capture');
@@ -116,7 +116,7 @@ export class ScreenRecorder {
     for (const p of candidates) {
       const args = buildCaptureArgs(this.target, this.opts, p.backend, p.encoder, file);
       const ok = await this.trySpawn(args, file);
-      if (ok === true) { this.plan = { ...p, args }; log.info('segment started', { backend: p.backend, encoder: p.encoder, file }); return; }
+      if (ok === true) { this.plan = { ...p, args }; log.info('segment started', { backend: p.backend, encoder: p.encoder, file, ...(isVerbose() ? { args } : {}) }); return; }
       lastErr = ok;
       log.warn('capture combination failed, trying next', { backend: p.backend, encoder: p.encoder, err: ok });
     }
@@ -179,6 +179,7 @@ export class ScreenRecorder {
 
   private finishSegment(_proc: ChildProcess): void {
     const start = Number.isFinite(this.segStartEst) ? this.segStartEst : this.spawnEpoch;
+    if (isVerbose()) log.debug('segment ended', { file: this.pendingFile, stderr: this.stderr.slice(-4000) });
     if (fs.existsSync(this.pendingFile)) {
       this.segments.push({ file: this.pendingFile, epochStart: start, epochEnd: nowEpoch(), encoder: this.plan?.encoder ?? '?', backend: this.plan?.backend ?? 'gdigrab' });
     }

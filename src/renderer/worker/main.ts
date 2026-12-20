@@ -170,6 +170,7 @@ async function run(job: ExportJob): Promise<void> {
   }
   progress({ phase: 'finalizing', frame: totalFrames });
   const res = await ff.end();
+  if (res.stderr.trim()) api.send('log', `ffmpeg stderr (${job.outPath.split(/[\\/]/).pop()}, código ${res.code}): ${res.stderr.slice(-3000)}`);
   if (clickWav) api.removeFile(clickWav);
   if (res.code !== 0) {
     api.removeFile(job.outPath);

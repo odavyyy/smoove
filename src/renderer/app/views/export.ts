@@ -53,7 +53,8 @@ export function exportView(ctx: AppCtx): View {
     const list: Array<[string, string]> = [['auto', 'Automático (melhor disponível)']];
     for (const e of probe?.encoders.filter((x) => x.codec === s.codec) ?? []) {
       if (!e.compiled) continue;
-      list.push([e.id, `${e.label}${e.works ? '' : ' (indisponível)'}`]);
+      const untested = e.vendor === 'amd' ? ' · não testado em hardware AMD' : e.vendor === 'intel' ? ' · não testado em hardware Intel' : '';
+      list.push([e.id, `${e.label}${e.works ? '' : ' (indisponível nesta máquina)'}${untested}`]);
     }
     return list;
   }

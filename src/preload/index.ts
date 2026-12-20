@@ -27,6 +27,11 @@ const api = {
     get: () => inv<Record<string, unknown>>('settings:get'),
     update: (patch: unknown) => inv<{ settings: Record<string, unknown>; hotkeyFailures: string[] }>('settings:update', patch),
   },
+  diag: {
+    run: () => inv<{ file: string }>('diag:run'),
+    openFolder: (file = '') => inv('diag:openFolder', file),
+    onProgress: (cb: (p: { done: number; total: number; label: string }) => void) => on('diag:progress', cb),
+  },
   probe: {
     get: (force = false) => inv<unknown>('probe:get', force),
     onProgress: (cb: (p: { done: number; total: number }) => void) => on('probe:progress', cb),

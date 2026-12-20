@@ -7,7 +7,8 @@ import type { ExportJob, VisionAssetUrls } from '@shared/ipc';
 import type { ExportSettings } from '@core/export/encoders';
 import { encoderInfo, FILE_EXT } from '@core/export/encoders';
 import { BUILTIN_PRESETS, parsePreset, type Preset } from '@core/project/presets';
-import { initLogger, logger, logDirectory } from './logger';
+import { initLogger, logger, logDirectory, setVerbose, isVerbose } from './logger';
+import { runDiagnostics } from './diagnostics';
 import { resolveFfmpeg } from './ffmpeg/path';
 import { probeEncoders, loadCachedProbe, pickEncoder, type ProbeReport } from './ffmpeg/probe';
 import { run } from './ffmpeg/run';
@@ -82,6 +83,12 @@ function createMainWindow(): void {
 // ---------------------------------------------------------------------------
 // FFmpeg + encoders
 // ---------------------------------------------------------------------------
+/** Test builds (npm run dist:dev) set smooveDevBuild in the packaged package.json. */
+function isDevBuild(): boolean {
+  try { return !!JSON.parse(fs.readFileSync(path.join(app.getAppPath(), 'package.json'), 'utf8')).smooveDevBuild; } catch { return false; }
+}
+let diagRunning = false;
+
 async function ffmpegPath(): Promise<string> {
   const ff = await resolveFfmpeg(getSettings().ffmpegPath || undefined);
   if (!ff) throw new Error('FFmpeg não encontrado. Instale as dependências (npm install) ou defina o caminho em Configurações.');
@@ -207,7 +214,7 @@ function registerIpc(): void {
     return {
       branding: BRANDING, platform: process.platform, arch: process.arch, electron: process.versions.electron, chrome: process.versions.chrome,
       ffmpeg: ff, projectsRoot: projectsRoot(), logs: logDirectory(), hook: hookAvailable(), vision: visionAssets(),
-      displays: physicalDisplays(),
+      displays: physicalDisplays(), devBuild: isDevBuild(), verbose: isVerbose(),
     };
   });
   handle('app:openExternal', (_e, url: string) => { if (/^https:\/\//.test(url)) return shell.openExternal(url); });
@@ -221,6 +228,22 @@ function registerIpc(): void {
     if (s.projectsRoot) { setProjectsRoot(s.projectsRoot); allowPath(s.projectsRoot); }
     const failed = registerHotkeys();
     return { settings: s, hotkeyFailures: failed };
+  });
+
+  handle('diag:run', async (e) => {
+    if (diagRunning) throw new Error('O diagnóstico já está rodando.');
+    if (rec) throw new Error('Pare a gravação antes de rodar o diagnóstico.');
+    if (exportActive()) throw new Error('Espere a exportação terminar antes de rodar o diagnóstico.');
+    diagRunning = true;
+    try {
+      const file = await runDiagnostics(await ffmpegPath(), isDevBuild(), (done, total, label) => e.sender.send('diag:progress', { done, total, label }));
+      allowPath(path.dirname(file));
+      return { file };
+    } finally { diagRunning = false; }
+  });
+  handle('diag:openFolder', (_e, file: string) => {
+    const dir = path.join(app.getPath('userData'), 'diagnostics');
+    if (file && path.dirname(path.resolve(file)) === dir && fs.existsSync(file)) shell.showItemInFolder(file); else { fs.mkdirSync(dir, { recursive: true }); return shell.openPath(dir); }
   });
 
   handle('probe:get', async (e, force: boolean) => getProbe(!!force, (d, t) => e.sender.send('probe:progress', { done: d, total: t })));
@@ -424,7 +447,8 @@ function registerIpc(): void {
 // ---------------------------------------------------------------------------
 app.whenReady().then(() => {
   initLogger(path.join(app.getPath('userData'), 'logs'));
-  log.info(`${BRANDING.productName} ${BRANDING.version} starting`, { electron: process.versions.electron, platform: process.platform });
+  setVerbose(isDevBuild() || process.env.SMOOVE_VERBOSE === '1');
+  log.info(`${BRANDING.productName} ${BRANDING.version} starting`, { electron: process.versions.electron, platform: process.platform, devBuild: isDevBuild(), verbose: isVerbose() });
   const s = getSettings();
   if (s.projectsRoot) setProjectsRoot(s.projectsRoot);
   allowPath(projectsRoot());

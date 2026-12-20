@@ -1,0 +1,16 @@
+# Test build for hardware testers (e.g. AMD): portable only, separate app data,
+# verbose logging on by default. Built with `npm run dist:dev`. Not for release.
+extends: ./electron-builder.yml
+appId: io.github.odavyyy.smoove.dev
+productName: Smoove Dev
+extraMetadata:
+  name: smoove-dev
+  productName: Smoove Dev
+  smooveDevBuild: true
+directories:
+  output: release/${version}-dev
+portable:
+  artifactName: SmooveDev-${version}-portatil.${ext}
+win:
+  icon: resources/icon.png
+  artifactName: SmooveDev-${version}-win-x64.${ext}

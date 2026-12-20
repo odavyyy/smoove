@@ -27,7 +27,13 @@ document.documentElement.style.setProperty('--record', BRANDING.colors.record);
 document.title = BRANDING.productName;
 
 const crumb = h('span.crumb');
-const titlebar = h('header.titlebar', h('div.brand', h('span.brand-mark'), BRANDING.productName), crumb, h('div.spacer'));
+const brand = h('div.brand', h('span.brand-mark'), BRANDING.productName);
+const titlebar = h('header.titlebar', brand, crumb, h('div.spacer'));
+void window.smoove.app.info().then((i: { devBuild?: boolean }) => {
+  if (!i.devBuild) return;
+  brand.append(h('span.pill', { style: 'margin-left:8px', title: 'Build de teste com log detalhado' }, 'Dev'));
+  document.title = `${BRANDING.productName} Dev`;
+}).catch(() => { /* shell still works */ });
 const NAV: Array<[Route, string, string]> = [['home', 'home', 'Início'], ['record', 'record', 'Gravar'], ['editor', 'editor', 'Editor'], ['export', 'export', 'Exportar'], ['settings', 'settings', 'Ajustes']];
 const navButtons = new Map<Route, HTMLButtonElement>();
 const rail = h('nav.rail', { 'aria-label': 'Navegação' });
