@@ -265,7 +265,17 @@ export class ScreenRecorder implements CaptureBackend {
     const durations = await Promise.all(this.segments.map((s) => mediaDuration(this.opts.ffmpeg, s.file)));
     const list = path.join(this.opts.dir, 'concat.txt');
     fs.writeFileSync(list, this.segments.map((s) => `file '${s.file.replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
-    const r = await run(this.opts.ffmpeg, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', '-movflags', '+faststart', '-y', out], { timeoutMs: 600000 });
+    // A display mode change mid-recording (reconnect) can leave segments with a
+    // different size; stream copy would mix sizes in one file. Re-encode then,
+    // fitting every segment to the first one's size.
+    const infos = await Promise.all(this.segments.map((s) => mediaInfo(this.opts.ffmpeg, s.file)));
+    const { width: W, height: H } = infos[0];
+    const mixed = infos.some((i) => i.width !== W || i.height !== H);
+    if (mixed) log.warn('segments differ in size, re-encoding the join', { sizes: infos.map((i) => `${i.width}x${i.height}`) });
+    const codec = mixed
+      ? ['-map', '0:v', '-vf', `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2,setsar=1`, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', '-pix_fmt', 'yuv420p']
+      : ['-c', 'copy'];
+    const r = await run(this.opts.ffmpeg, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', list, ...codec, '-movflags', '+faststart', '-y', out], { timeoutMs: 600000 });
     if (r.code !== 0) throw new Error('Falha ao unir os trechos: ' + ffmpegErrorSummary(r.stderr));
     return { durations };
   }
