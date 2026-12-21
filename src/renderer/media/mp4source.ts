@@ -87,6 +87,26 @@ export class Mp4FrameSource {
     this.nextFeed = from;
   }
 
+  /**
+   * Chromium can report 'prefer-hardware' as supported and then fail when the
+   * decoder actually starts (no GPU decode: VMs, CI runners, some drivers).
+   * In that case switch to software once and restart from the keyframe at or
+   * before sample `idx`. Returns false when there is nothing left to try.
+   */
+  private fallbackToSoftware(idx: number): boolean {
+    if (this.hardware !== 'yes' || !this.config) return false;
+    console.warn('VideoDecoder failed with hardware decoding, switching to software:', this.error?.message);
+    this.config = { ...this.config, hardwareAcceleration: 'prefer-software' };
+    this.hardware = 'no';
+    this.error = null;
+    let k = Math.max(0, Math.min(idx, this.samples.length - 1));
+    while (k > 0 && !this.samples[k].sync) k--;
+    this.current?.close();
+    this.current = null;
+    this.resetDecoder(k);
+    return true;
+  }
+
   private wake(): void { const w = this.waiters; this.waiters = []; w.forEach((f) => f()); }
   private waitOutput(): Promise<void> { return new Promise((r) => this.waiters.push(r)); }
 
@@ -101,8 +121,11 @@ export class Mp4FrameSource {
 
   private async feed(n: number): Promise<void> {
     for (let k = 0; k < n && this.nextFeed < this.samples.length; k++) {
+      if (this.decoder!.state === 'closed') return; // error callback has the reason
       const s = this.samples[this.nextFeed++];
       const data = await this.read(s.offset, s.size);
+      // the decoder can close while we were reading (async error): stop, frameAt handles it
+      if ((this.decoder!.state as CodecState) === 'closed') { this.error ??= new Error('O decodificador de vídeo fechou.'); return; }
       this.decoder!.decode(new EncodedVideoChunk({ type: s.sync ? 'key' : 'delta', timestamp: Math.round((s.cts * 1e6) / this.timescale), duration: Math.round((s.duration * 1e6) / this.timescale), data }));
     }
   }
@@ -110,8 +133,11 @@ export class Mp4FrameSource {
   /** The decoded frame shown at time t (seconds). The returned frame stays valid until the next call. */
   async frameAt(t: number): Promise<VideoFrame | null> {
     if (!this.samples.length) return null;
-    if (this.error) throw this.error;
     const cts = this.targetCts(Math.max(0, t));
+    if (this.error) {
+      if (this.fallbackToSoftware(this.samples.findIndex((s) => s.cts === cts))) return this.frameAt(t);
+      throw this.error;
+    }
     const tsUs = Math.round((cts * 1e6) / this.timescale);
     if (this.current && this.current.timestamp === tsUs) return this.current;
 
@@ -127,7 +153,10 @@ export class Mp4FrameSource {
     }
 
     for (;;) {
-      if (this.error) throw this.error;
+      if (this.error) {
+        if (this.fallbackToSoftware(idx)) return this.frameAt(t);
+        throw this.error;
+      }
       // drop frames before the target, keep the one at target
       let hit: VideoFrame | null = null;
       const keep: VideoFrame[] = [];
@@ -143,7 +172,7 @@ export class Mp4FrameSource {
         else await Promise.race([this.waitOutput(), new Promise((r) => setTimeout(r, 50))]);
         if (this.frames.length === 0 && this.decoder!.decodeQueueSize > 0) await Promise.race([this.waitOutput(), new Promise((r) => setTimeout(r, 50))]);
       } else {
-        await this.decoder!.flush();
+        try { await this.decoder!.flush(); } catch (e) { this.error ??= e instanceof Error ? e : new Error(String(e)); continue; }
         const any = this.frames.find((f) => f.timestamp === tsUs);
         if (!any) {
           // past the end: return the last frame we have

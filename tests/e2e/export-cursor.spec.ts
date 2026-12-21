@@ -47,7 +47,21 @@ test('Fluido cursor exports with motion blur and settle wobble', async () => {
   fs.writeFileSync(path.join(dir, 'tracks/cursor.json'), JSON.stringify(track));
   fs.writeFileSync(path.join(dir, 'tracks/clicks.json'), '[]');
 
-  const app = await electron.launch({ args: ['.'], env: { ...process.env, SMOOVE_E2E: '1' } });
+  const app = await electron.launch({ args: ['.', ...(process.env.SMOOVE_E2E_ARGS ?? '').split(' ').filter(Boolean)], env: { ...process.env, SMOOVE_E2E: '1' } });
+  // SMOOVE_E2E_BROKEN_HW_DECODE=1 reproduces GPU-less machines (CI runners, VMs): Chromium says
+  // 'prefer-hardware' is supported, then the decoder fails with 'Unsupported configuration'.
+  if (process.env.SMOOVE_E2E_BROKEN_HW_DECODE === '1') {
+    await app.context().addInitScript(() => {
+      const orig = VideoDecoder.prototype.configure;
+      VideoDecoder.prototype.configure = function (cfg: VideoDecoderConfig) {
+        if (cfg.hardwareAcceleration === 'prefer-hardware') {
+          (globalThis as any).__brokenHwHits = ((globalThis as any).__brokenHwHits ?? 0) + 1;
+          return orig.call(this, { ...cfg, codec: 'avc1.invalid' }); // fails asynchronously, like the runner
+        }
+        return orig.call(this, cfg);
+      };
+    });
+  }
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   const out: Record<string, string> = {};

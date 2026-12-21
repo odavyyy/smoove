@@ -18,7 +18,7 @@ const CASES = [
 
 test('exports a project with every codec family and verifies the files', async () => {
   const dir = makeFixture(tmp, { seconds: 4, webcam: true });
-  const app = await electron.launch({ args: ['.'], env: { ...process.env, SMOOVE_E2E: '1' } });
+  const app = await electron.launch({ args: ['.', ...(process.env.SMOOVE_E2E_ARGS ?? '').split(' ').filter(Boolean)], env: { ...process.env, SMOOVE_E2E: '1' } });
   const page = await app.firstWindow();
   await page.waitForLoadState('domcontentloaded');
   const results: Array<Record<string, unknown>> = [];
