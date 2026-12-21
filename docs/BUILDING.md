@@ -64,7 +64,7 @@ Gera em `release/<versão>/`:
 `npm run pack` gera só a pasta `release/<versão>/win-unpacked` (mais rápido, bom para testar). Para validar o pacote:
 
 ```powershell
-$env:SMOOVE_EXE = "$PWD\release\0.1.0\win-unpacked\Smoove.exe"; npx playwright test packaged
+$env:SMOOVE_EXE = "$PWD\release\0.1.1\win-unpacked\Smoove.exe"; npx playwright test packaged
 ```
 
 ## Build de teste (para quem vai testar em outro hardware)

@@ -29,7 +29,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 
 > **A interface do app é em português.**
 >
-> **Versão 0.1.0, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
+> **Versão 0.1.1, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
 
 ## Funcionalidades
 
@@ -95,7 +95,7 @@ Os arquivos acima são os gerados pelo GitHub: as somas SHA-256 conferem, o `.zi
 Os executáveis **não têm assinatura digital**, então o SmartScreen do Windows pode avisar ("Mais informações" e depois "Executar assim mesmo"). Antes disso, confira o arquivo com o `SHA256SUMS.txt` da release:
 
 ```powershell
-Get-FileHash .\Smoove-0.1.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Smoove-0.1.1-win-x64.zip -Algorithm SHA256
 ```
 
 ## Privacidade

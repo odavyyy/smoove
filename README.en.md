@@ -29,7 +29,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
 
 > **The app's interface is in Brazilian Portuguese only.**
 >
-> **Version 0.1.0, tested on a single computer** (Windows 11, RTX 5060 Ti, one 1080p display at 100% scaling). See what [has not been tested yet](docs/LIMITATIONS.md) (Portuguese).
+> **Version 0.1.1, tested on a single computer** (Windows 11, RTX 5060 Ti, one 1080p display at 100% scaling). See what [has not been tested yet](docs/LIMITATIONS.md) (Portuguese).
 
 ## Features
 
@@ -95,7 +95,7 @@ These are the files built by GitHub: their SHA-256 sums match, the `.zip` passed
 The builds are **not code-signed**, so Windows SmartScreen may warn you ("More info", then "Run anyway"). Check the file against the release's `SHA256SUMS.txt` first:
 
 ```powershell
-Get-FileHash .\Smoove-0.1.0-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Smoove-0.1.1-win-x64.zip -Algorithm SHA256
 ```
 
 ## Privacy
