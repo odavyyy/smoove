@@ -57,6 +57,13 @@ test('screenshots of every view', async () => {
   const kf2 = await page.locator('.tl-kf').count();
   await page.keyboard.press('Control+Shift+z');
   const kf3 = await page.locator('.tl-kf').count();
+  // inspector explanations
+  await page.click('.tabs [role=tab]:has-text("Zoom")');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: '.shots/2c-inspector-zoom.png' });
+  await page.click('.tabs [role=tab]:has-text("Cursor")');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: '.shots/2d-inspector-cursor.png' });
   fs.writeFileSync('.shots/interactions.json', JSON.stringify({ t1, segs1, kf1, kf2, kf3 }));
   await page.waitForTimeout(800);
   await page.screenshot({ path: '.shots/2b-editor-edited.png' });

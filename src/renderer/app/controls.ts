@@ -8,13 +8,16 @@ import { getPath, setPath } from './store';
 export type Control =
   | { kind: 'slider'; path: string; label: string; min: number; max: number; step?: number; unit?: string; scale?: number; hint?: string; when?: (s: any) => boolean }
   | { kind: 'toggle'; path: string; label: string; hint?: string; when?: (s: any) => boolean }
-  | { kind: 'select'; path: string; label: string; options: Array<[string, string]>; hint?: string; when?: (s: any) => boolean }
-  | { kind: 'segmented'; path: string; label: string; options: Array<[string, string]>; when?: (s: any) => boolean }
-  | { kind: 'color'; path: string; label: string; when?: (s: any) => boolean }
-  | { kind: 'custom'; label?: string; render: (ctx: Binding) => HTMLElement; when?: (s: any) => boolean };
+  /** describe: what each option does; the text for the selected one is shown under the control. */
+  | { kind: 'select'; path: string; label: string; options: Array<[string, string]>; hint?: string; describe?: Record<string, string>; when?: (s: any) => boolean }
+  | { kind: 'segmented'; path: string; label: string; options: Array<[string, string]>; hint?: string; describe?: Record<string, string>; when?: (s: any) => boolean }
+  | { kind: 'color'; path: string; label: string; hint?: string; when?: (s: any) => boolean }
+  | { kind: 'custom'; label?: string; hint?: string; render: (ctx: Binding) => HTMLElement; when?: (s: any) => boolean };
 
 export interface Section {
   title: string;
+  /** One or two sentences under the header: what this section does. */
+  intro?: string;
   /** Path of a boolean that turns the whole section on/off (shown as a switch in the header). */
   toggle?: string;
   collapsed?: boolean;
@@ -64,18 +67,26 @@ function sliderEl(c: Extract<Control, { kind: 'slider' }>, b: Binding): HTMLElem
 export function renderControl(c: Control, b: Binding): HTMLElement | null {
   if (c.when && !c.when(b.state())) return null;
   let input: HTMLElement;
+  // description of the selected option (select / segmented), kept in sync on change
+  const describe = 'describe' in c ? c.describe : undefined;
+  const desc = describe ? h('div.hint.option-desc', { 'aria-live': 'polite' }) : null;
+  const setDesc = (v: string) => { if (desc) desc.textContent = describe?.[v] ?? ''; };
+  if (describe && 'path' in c) setDesc(String(getPath(b.state(), c.path)));
   switch (c.kind) {
     case 'slider': input = sliderEl(c, b); break;
     case 'toggle': input = h('div.row', switchEl(!!getPath(b.state(), c.path), (v) => b.set(c.path, v), c.label)); break;
     case 'select': {
       const cur = String(getPath(b.state(), c.path));
-      const s = h('select', { 'aria-label': c.label, onchange: () => b.set(c.path, s.value) }, ...c.options.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
+      const s = h('select', { 'aria-label': c.label, onchange: () => { setDesc(s.value); b.set(c.path, s.value); } }, ...c.options.map(([v, l]) => h('option', { value: v, selected: v === cur }, l)));
       input = s; break;
     }
     case 'segmented': {
       const cur = String(getPath(b.state(), c.path));
       input = h('div.btn-group', { role: 'group', 'aria-label': c.label }, ...c.options.map(([v, l]) =>
-        h('button.btn.sm', { type: 'button', 'aria-pressed': String(v === cur), onclick: () => b.set(c.path, v) }, l)));
+        h('button.btn.sm', { type: 'button', 'aria-pressed': String(v === cur), title: c.describe?.[v] ?? '', onclick: (e: Event) => {
+          for (const x of (e.currentTarget as HTMLElement).parentElement!.children) x.setAttribute('aria-pressed', String(x === e.currentTarget));
+          setDesc(v); b.set(c.path, v);
+        } }, l)));
       break;
     }
     case 'color': {
@@ -93,6 +104,7 @@ export function renderControl(c: Control, b: Binding): HTMLElement | null {
     }
   }
   const field = h('div.field', h('div.label', c.label ?? ''), input);
+  if (desc) field.append(desc);
   if ('hint' in c && c.hint) field.append(h('div.hint', c.hint));
   return field;
 }
@@ -110,6 +122,7 @@ export function renderSections(sections: Section[], b: Binding, collapsedState: 
     if (s.toggle) head.append(switchEl(on, (v) => b.set(s.toggle!, v), s.title));
     sec.append(head);
     const body = h('div.section-body.stack');
+    if (s.intro) body.append(h('p.section-intro', s.intro));
     const note = s.note?.(b.state());
     if (note) body.append(h('div.notice', icon('info'), h('div', note)));
     for (const c of s.controls) { const el = renderControl(c, b); if (el) body.append(el); }

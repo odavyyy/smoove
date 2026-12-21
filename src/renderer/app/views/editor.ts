@@ -4,7 +4,7 @@ import { Player } from '../player';
 import { Timeline } from '../timeline';
 import { renderSections, type Binding, type Section } from '../controls';
 import { setPath } from '../store';
-import { CANVAS, CURSOR, CLICKS, ZOOM, WEBCAM, AUDIO, EASINGS } from '../panels';
+import { CANVAS, CURSOR, CLICKS, ZOOM, WEBCAM, AUDIO, EASINGS, EASING_DESCRIBE } from '../panels';
 import { splitAt, removeSegment, setSpeed, outputToSource, totalOut } from '@core/time/timeline';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
 import type { ZoomKeyframe } from '@shared/project';
@@ -134,13 +134,13 @@ export function editorView(ctx: AppCtx): View {
     if (idx < 0) return null;
     const p = `zoom.manual.${idx}`;
     const sec: Section = {
-      title: 'Zoom manual selecionado', controls: [
-        { kind: 'slider', path: `${p}.zoom`, label: 'Zoom', min: 1, max: 5, step: 0.05, unit: '×' },
-        { kind: 'slider', path: `${p}.duration`, label: 'Duração', min: 0.1, max: 30, step: 0.1, unit: 's' },
-        { kind: 'slider', path: `${p}.transitionIn`, label: 'Transição de entrada', min: 0, max: 3, step: 0.05, unit: 's' },
-        { kind: 'slider', path: `${p}.transitionOut`, label: 'Transição de saída', min: 0, max: 3, step: 0.05, unit: 's' },
-        { kind: 'select', path: `${p}.easing`, label: 'Curva', options: EASINGS },
-        { kind: 'toggle', path: `${p}.followCursor`, label: 'Seguir o cursor' },
+      title: 'Zoom manual selecionado', intro: 'Um zoom que você colocou na linha do tempo. Ele tem prioridade sobre o zoom automático enquanto dura.', controls: [
+        { kind: 'slider', path: `${p}.zoom`, label: 'Zoom', min: 1, max: 5, step: 0.05, unit: '×', hint: 'Quanto aproxima. 2× = mostra metade da tela.' },
+        { kind: 'slider', path: `${p}.duration`, label: 'Duração', min: 0.1, max: 30, step: 0.1, unit: 's', hint: 'Por quanto tempo fica aproximado.' },
+        { kind: 'slider', path: `${p}.transitionIn`, label: 'Transição de entrada', min: 0, max: 3, step: 0.05, unit: 's', hint: 'Tempo para chegar ao zoom. 0 = corte seco.' },
+        { kind: 'slider', path: `${p}.transitionOut`, label: 'Transição de saída', min: 0, max: 3, step: 0.05, unit: 's', hint: 'Tempo para voltar no fim.' },
+        { kind: 'select', path: `${p}.easing`, label: 'Curva', options: EASINGS, describe: EASING_DESCRIBE },
+        { kind: 'toggle', path: `${p}.followCursor`, label: 'Seguir o cursor', hint: 'Ligado: o zoom acompanha o cursor. Desligado: fica parado no centro escolhido.' },
         { kind: 'slider', path: `${p}.x`, label: 'Centro horizontal', min: 0, max: 100, step: 0.5, scale: 100, unit: '%', when: (s) => !s.zoom.manual[idx]?.followCursor },
         { kind: 'slider', path: `${p}.y`, label: 'Centro vertical', min: 0, max: 100, step: 0.5, scale: 100, unit: '%', when: (s) => !s.zoom.manual[idx]?.followCursor },
         { kind: 'custom', render: () => h('div.row', h('span.small.muted', { style: 'flex:1' }, 'Dica: com o zoom selecionado, clique na prévia para escolher o centro.'), btn('Excluir', { icon: 'trash', cls: 'sm danger', onclick: () => deleteSelection() })) },
