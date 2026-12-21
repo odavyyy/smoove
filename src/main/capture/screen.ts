@@ -38,7 +38,7 @@ export interface CaptureOptions {
   dir: string;
 }
 
-export interface SegmentInfo { file: string; epochStart: number; epochEnd: number; encoder: string; backend: 'ddagrab' | 'gdigrab' }
+export interface SegmentInfo { file: string; epochStart: number; epochEnd: number; encoder: string; backend: 'ddagrab' | 'gdigrab' | 'cursor-only' }
 
 const even = (n: number): number => { const r = Math.max(2, Math.round(n)); return r % 2 ? r - 1 : r; };
 
