@@ -89,6 +89,7 @@ export class Updater extends EventEmitter {
       received: 0, bytesPerSecond: 0, message: null, checkedAt: null,
       checkOnly: installType === 'dev' || installType === 'devbuild',
     };
+    log.info('updater ready', { installType, testServer: this.ends.test });
   }
 
   private set(patch: Partial<UpdateState>): void {
@@ -172,6 +173,7 @@ export class Updater extends EventEmitter {
       const r = await this.getText(`${this.ends.api}/repos/${REPO}/releases/latest`, 2_000_000, 'application/vnd.github+json');
       const checkedAt = Date.now();
       if (r.status === 404) {
+        log.info('update check', { status: 'no-release', type: this.state.installType });
         this.set({ status: 'no-release', checkedAt, latestVersion: null, notes: null, publishedAt: null, assetName: null, size: null, message: 'Ainda não há nenhuma versão publicada.' });
         return this.state;
       }

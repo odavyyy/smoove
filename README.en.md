@@ -35,7 +35,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
   - Pause/resume, countdown, configurable global hotkeys and a floating bar that never shows up in the video.
   - Webcam, microphone and system audio recorded alongside and synced on the app's clock, with manual fine-tuning.
   - With an NVIDIA GPU, frames go straight from the GPU to the encoder (Desktop Duplication → NVENC) without touching the CPU. Other GPUs use whichever encoder passes the test, or the CPU.
-- **Cursor:** 7 shapes or your own image, size, outline, shadow, glow, smoothing, motion tilt and hide-when-idle.
+- **Cursor:** ready-made looks (Classic, **Fluid (Apple-inspired)**, Minimal, Spotlight) plus every setting on its own: 8 shapes or your own image, size, outline, shadow, glow, smoothing, motion tilt, **motion-blur trail**, **settle wobble** and hide-when-idle.
 - **Clicks:** per-button effects (ripple, rings, orb, press, spotlight) and click sounds.
 - **Automatic zoom**
   - Three independent modes: on motion, on click or on inactivity, each with its own settings.
@@ -59,6 +59,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
 - **Diagnostics:** **Ajustes → Diagnóstico** tests every encoder and capture backend and writes a single `.txt` report with no user or computer name. Nothing is sent: you share the file if you want to.
 - **Presets** (demo, tutorial, presentation, 4K, social…), with import/export.
 - **Recovery:** if the app closes mid-recording, the take is recovered on next launch.
+- **Updates:** **Ajustes → Atualizações** checks for and installs a new version, and the app tells you when one is out. The download is checked against the published SHA-256 before use.
 
 ## Screens
 

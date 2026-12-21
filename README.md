@@ -35,7 +35,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
   - Pausar e continuar, contagem regressiva, atalhos globais configuráveis e uma barra flutuante que não aparece no vídeo.
   - Webcam, microfone e áudio do sistema gravados junto e sincronizados pelo relógio do app, com ajuste fino manual.
   - Com placa NVIDIA, a imagem vai direto da GPU para o encoder (Desktop Duplication → NVENC), sem passar pela CPU. Nas outras placas, o app usa o encoder que passar no teste ou a CPU.
-- **Cursor:** 7 formas ou uma imagem sua, tamanho, contorno, sombra, brilho, suavização, inclinação no movimento e ocultar quando parado.
+- **Cursor:** estilos prontos (Clássico, **Fluido (estilo Apple)**, Minimalista, Destaque) e cada ajuste separado: 8 formas ou uma imagem sua, tamanho, contorno, sombra, brilho, suavização, inclinação no movimento, **rastro de movimento (motion blur)**, **balanço ao parar** e ocultar quando parado.
 - **Cliques:** efeitos por botão (onda, ondas, esfera, pressão, holofote) e sons de clique.
 - **Zoom automático**
   - Três modos independentes: por movimento, por clique ou por inatividade, cada um com seus ajustes.
@@ -59,6 +59,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 - **Diagnóstico:** em **Ajustes → Diagnóstico**, um botão testa todos os encoders e a captura e gera um único `.txt` com o resultado, sem nome de usuário nem do computador. Nada é enviado: você manda o arquivo se quiser.
 - **Predefinições** (demo, tutorial, apresentação, 4K, redes sociais…), com importar e exportar.
 - **Recuperação:** se o app fechar no meio de uma gravação, ela é recuperada na próxima abertura.
+- **Atualizações:** em **Ajustes → Atualizações**, verificar e instalar a versão nova; o app avisa quando sai uma. O arquivo baixado é conferido com a soma SHA-256 publicada antes de ser usado.
 
 ## Telas
 

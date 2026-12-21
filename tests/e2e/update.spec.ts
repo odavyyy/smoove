@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { createHash, randomBytes } from 'node:crypto';
+import { makeFixture } from './fixture';
 
 const REPO = 'odavyyy/smoove';
 const CURRENT = JSON.parse(fs.readFileSync('package.json', 'utf8')).version as string;
@@ -93,6 +94,23 @@ test('updater: no release, up to date, available → notice → download → ver
   await expect(page.locator('.update-bar')).toContainText(`Smoove ${NEXT} está disponível`);
   await expect(page.locator('.update-chip')).toContainText(NEXT);
   await page.screenshot({ path: '.shots/update-1-notice.png' });
+
+  // the bar must not push the editor's timeline off screen
+  const projects = fs.mkdtempSync(path.join(os.tmpdir(), 'smoove-upd-proj-'));
+  makeFixture(projects, { seconds: 3, width: 1280, height: 720 });
+  await page.evaluate((r) => (window as any).smoove.settings.update({ projectsRoot: r }), projects);
+  await page.reload();
+  await expect(page.locator('.update-bar')).toBeVisible();
+  await page.click('.project');
+  await page.waitForSelector('.stage-canvas canvas', { timeout: 15000 });
+  await page.waitForTimeout(800);
+  const vp = page.viewportSize()!;
+  const tl = await page.locator('.timeline-wrap').boundingBox();
+  const doc = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ch: document.documentElement.clientHeight }));
+  expect(tl && tl.y + tl.height).toBeLessThanOrEqual(vp.height);
+  expect(doc.sh).toBeLessThanOrEqual(doc.ch);
+  await page.screenshot({ path: '.shots/update-1b-editor-with-bar.png' });
+  await page.click('.rail button:has-text("Início")');
 
   // "Atualizar" opens Ajustes → Atualizações and starts the download
   await page.click('.update-bar >> text=Atualizar');
