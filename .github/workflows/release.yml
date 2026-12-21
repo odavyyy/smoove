@@ -21,6 +21,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Models must be present (postinstall only warns if the download fails)
+        shell: pwsh
+        run: |
+          foreach ($m in "blaze_face_short_range.tflite", "selfie_segmenter.tflite") {
+            if (-not (Test-Path "resources/models/$m")) { throw "missing model $m" }
+          }
       - run: npm run typecheck
       - run: npm test
       - run: npm run dist
