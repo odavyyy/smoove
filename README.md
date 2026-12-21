@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · os arquivos publicados ainda não foram testados · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 210 MB</a> · <a href="../../releases/latest">todas as versões</a>
+  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · os arquivos publicados ainda não foram testados · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
 </p>
 <!-- botoes:fim -->
 

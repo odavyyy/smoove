@@ -65,6 +65,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 | Atualizações | `npx playwright test update` | servidor falso do GitHub: sem versão, atualizado, aviso no app, download conferido por SHA-256, soma adulterada e redirecionamento recusados |
 | Cursor exportado | `npx playwright test export-cursor` | estilo Fluido no vídeo exportado: rastro de movimento e ângulo do balanço medido nos quadros (−12° ao parar, volta +3°, acomoda) |
 | Diagnóstico | `npx playwright test diagnostics` | relatório de encoders gerado de verdade, conteúdo e anonimização |
+| Atualizações no app empacotado | `SMOOVE_EXE=… npx playwright test packaged-update` | tipo de instalação detectado de verdade, busca automática sozinha após ~10 s, GitHub real (responde "sem versão publicada"); o portátil foi conferido à mão pelo log |
 | Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |
 
 > A gravação real move o ponteiro do mouse durante alguns segundos.

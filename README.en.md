@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  Windows 10/11 64-bit (tested on 11 only) · not code-signed (<a href="#install">see how to install</a>) · the published files have not been tested yet · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 210 MB</a> · <a href="../../releases/latest">all versions</a>
+  Windows 10/11 64-bit (tested on 11 only) · not code-signed (<a href="#install">see how to install</a>) · the published files have not been tested yet · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">all versions</a>
 </p>
 <!-- botoes:fim -->
 
