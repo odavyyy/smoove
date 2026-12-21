@@ -3,5 +3,5 @@
   <rect x="1" y="1" width="328" height="64" rx="14" fill="url(#g)"/>
   <g transform="translate(26 20)" fill="none" stroke="#0b1a14" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M6 11l6 6 6-6"/><path d="M4 22h16"/></g>
   <text x="68" y="30" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="19" font-weight="700" fill="#0b1a14">Baixar para Windows</text>
-  <text x="68" y="50" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#164a37">Instalador .exe · v0.1.0 · 144 MB</text>
+  <text x="68" y="50" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="13" fill="#164a37">Instalador .exe · v0.1.1 · 144 MB</text>
 </svg>

@@ -10,13 +10,13 @@
 
 <!-- botoes:inicio (gerado por scripts/botoes.mjs) -->
 <p align="center">
-  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-Setup-0.1.0.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v0.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.1/Smoove-Setup-0.1.1.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v0.1.1)" width="330"></a>
   &nbsp;&nbsp;
-  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v0.1.0)" width="330"></a>
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.1/Smoove-0.1.1-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v0.1.1)" width="330"></a>
 </p>
 
 <p align="center">
-  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · o instalador ainda não foi testado · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
+  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · o instalador ainda não foi testado · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.1/Smoove-0.1.1-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
 </p>
 <!-- botoes:fim -->
 
@@ -86,9 +86,9 @@ Use os botões no topo ou a página de [Releases](../../releases).
 
 | Arquivo | O que é | O arquivo publicado foi testado? |
 |---|---|---|
-| `Smoove-Setup-0.1.0.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
-| `Smoove-0.1.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Sim**: abriu, testou os encoders e buscou atualizações |
-| `Smoove-0.1.0-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Sim**: passou no teste do app empacotado (FFmpeg, modelos, mouse, exportação com desfoque, atualizações) |
+| `Smoove-Setup-0.1.1.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
+| `Smoove-0.1.1-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Sim**: abriu, testou os encoders e buscou atualizações; a 0.1.0 portátil se atualizou para ela pelo app |
+| `Smoove-0.1.1-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Sim**: passou no teste do app empacotado (FFmpeg, modelos, mouse, exportação com desfoque, atualizações) |
 
 Os arquivos acima são os gerados pelo GitHub: as somas SHA-256 conferem, o `.zip` passou nos testes automatizados do app empacotado e o portátil foi aberto e testou os encoders. O instalador não foi executado.
 

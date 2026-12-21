@@ -43,15 +43,17 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 ## Atualizações
 
-- **Ainda não há versão publicada.** Hoje a busca responde "Ainda não há nenhuma versão publicada" (verificado contra o GitHub real).
+- **Testado de verdade, versão portátil:** a 0.1.0 portátil publicada no GitHub encontrou a 0.1.1, baixou, conferiu o SHA-256, pediu confirmação, salvou `Smoove-0.1.1-portatil.exe` ao lado (sem apagar a antiga), fechou e a 0.1.1 abriu sozinha (log: "Smoove 0.1.1 starting", "atualizado").
+  - Na primeira tentativa o app fechou no meio do download sem deixar erro no log nem relatório de travamento. Não se repetiu nas duas tentativas seguintes e a causa não foi encontrada.
+  - Logo depois de publicar, a API do GitHub ainda respondeu "0.1.0" por alguns minutos (cache do GitHub). Nesse intervalo o app diz que está atualizado.
 - **Testado com um servidor falso** em 127.0.0.1: verificar, aviso no app, baixar, conferir o SHA-256, recusar soma adulterada e redirecionamento para outro endereço.
-- **Não testado de ponta a ponta:** abrir o instalador NSIS baixado e a troca do portátil (salvar ao lado e reabrir). Isso só dá para testar com duas versões publicadas de verdade.
+- **Não testado de ponta a ponta:** atualizar pelo `.zip` (o app salva o `.zip` novo onde você escolher; você extrai) e abrir o instalador NSIS baixado.
 - **Sem assinatura digital:** a única garantia é a soma SHA-256 publicada na mesma versão do GitHub. O Windows (SmartScreen) pode pedir confirmação.
 - A build de teste (Smoove Dev) e o código-fonte só avisam; não baixam nada.
 
 ## Integração contínua
 
-- Os workflows do GitHub Actions foram escritos mas **nunca rodaram**: o repositório ainda não foi publicado. O job de exportação de ponta a ponta está marcado como não bloqueante até ter histórico verde nos runners hospedados, que não têm NVENC.
+- Os workflows rodam no GitHub Actions a cada push (typecheck, testes unitários e exportação de ponta a ponta) e a cada tag (gera os arquivos da versão). Os runners do GitHub não têm GPU, então lá a exportação usa os encoders de software. O job de exportação continua marcado como não bloqueante.
 
 ## Como foi testado
 
@@ -70,7 +72,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 | FPS alto | `SMOOVE_HIGH_FPS=1 npx playwright test high-fps` | grava uma página que muda a cada atualização da tela a 60, 120, 144 e 240 fps e conta os quadros realmente diferentes; exporta a 240 fps e confere os quadros do arquivo |
 | Só o mouse | `npx playwright test mouse-only` | gravação real sem captura de tela (mouse e clique reais), exportação transparente em ProRes 4444 e WebM VP9 conferida pixel a pixel: fundo transparente e cursor onde o mouse parou |
 | Diagnóstico | `npx playwright test diagnostics` | relatório de encoders gerado de verdade, conteúdo e anonimização |
-| Atualizações no app empacotado | `SMOOVE_EXE=… npx playwright test packaged-update` | tipo de instalação detectado de verdade, busca automática sozinha após ~10 s, GitHub real (responde "sem versão publicada"); o portátil foi conferido à mão pelo log |
+| Atualizações no app empacotado | `SMOOVE_EXE=… npx playwright test packaged-update` | tipo de instalação detectado de verdade, busca automática sozinha após ~10 s, GitHub real; a troca do portátil 0.1.0 → 0.1.1 foi feita de verdade e conferida pelo log e pelo SHA-256 |
 | Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |
 
 > A gravação real move o ponteiro do mouse durante alguns segundos.

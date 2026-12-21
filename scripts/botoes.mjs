@@ -9,7 +9,7 @@ const DONO = 'odavyyy';
 const REPO = 'smoove';
 
 /** Mude para true só depois de testar o arquivo que vai ser publicado. */
-const TESTADO = { instalador: false, portatil: false, zip: false };
+const TESTADO = { instalador: false, portatil: true, zip: true };
 
 const ARQUIVOS = {
   instalador: `Smoove-Setup-${VERSAO}.exe`,
