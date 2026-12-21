@@ -24,6 +24,9 @@ Smoove is a Windows app that records your screen, webcam and audio and turns the
 
 Everything runs on your computer: no account, no upload, no telemetry.
 
+<p align="center"><img src="docs/demo.gif" alt="A real recording made with Smoove: the zoom follows the mouse while a task is created on a task board" width="800"></p>
+<p align="center"><sub>A real recording made with Smoove on the test PC, edited with the “Fluido (estilo Apple)” preset and exported as is. The mouse and typing are real; the task board is a demo page with made-up data (<a href="scripts/demo">scripts/demo</a>).</sub></p>
+
 > **The app's interface is in Brazilian Portuguese only.**
 >
 > **Version 0.1.0, tested on a single computer** (Windows 11, RTX 5060 Ti, one 1080p display at 100% scaling). See what [has not been tested yet](docs/LIMITATIONS.md) (Portuguese).
@@ -65,7 +68,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
 
 | Editor | Record |
 |---|---|
-| ![Editor with zoom, cursor and webcam](docs/screenshots/editor.png) | ![Choosing the screen and devices](docs/screenshots/record.png) |
+| ![Editor with a real recording, automatic zoom and smooth cursor](docs/screenshots/editor.png) | ![Choosing the screen and devices](docs/screenshots/record.png) |
 | **Export** | **Settings** |
 | ![Finished export with fps, CPU and GPU](docs/screenshots/export.png) | ![Settings and encoder test](docs/screenshots/settings.png) |
 

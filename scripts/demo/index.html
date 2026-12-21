@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Quadro de tarefas (demonstração)</title>
+<style>
+:root { --bg:#f6f7f9; --panel:#fff; --line:#e6e8ec; --text:#1b1f27; --muted:#6b7280; --brand:#2f6df6; --ok:#16a36a; --warn:#e8590c; }
+* { box-sizing:border-box; } html,body { margin:0; height:100%; }
+body { font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; color:var(--text); background:var(--bg); display:grid; grid-template-columns:248px 1fr; cursor:default; user-select:none; }
+aside { background:#fbfbfc; border-right:1px solid var(--line); padding:22px 16px; display:flex; flex-direction:column; gap:4px; }
+.ws { display:flex; align-items:center; gap:10px; font-weight:650; font-size:16px; margin:0 8px 22px; }
+.ws i { width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,#2f6df6,#6aa1ff); display:block; }
+.nav { padding:8px 10px; border-radius:8px; color:#3b4250; display:flex; justify-content:space-between; }
+.nav.on { background:#eef3ff; color:var(--brand); font-weight:600; }
+.nav small { color:var(--muted); }
+.navh { font-size:12px; color:var(--muted); margin:18px 10px 6px; font-weight:600; }
+main { padding:26px 34px; display:flex; flex-direction:column; min-width:0; }
+header { display:flex; align-items:center; gap:16px; margin-bottom:6px; }
+h1 { font-size:26px; margin:0; font-weight:700; letter-spacing:-.01em; }
+.sub { color:var(--muted); margin:0 0 22px; }
+.sp { flex:1; }
+.av { width:30px; height:30px; border-radius:50%; display:inline-grid; place-items:center; font-size:12px; font-weight:700; color:#fff; border:2px solid #fff; margin-left:-8px; }
+button { font:inherit; border:0; border-radius:9px; padding:9px 16px; cursor:pointer; }
+.primary { background:var(--brand); color:#fff; font-weight:600; box-shadow:0 1px 2px rgba(20,40,90,.25); }
+.primary:hover { background:#255fe0; }
+.ghost { background:#fff; border:1px solid var(--line); color:#3b4250; }
+.prog { display:flex; align-items:center; gap:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 18px; margin-bottom:22px; }
+.bar { flex:1; height:8px; background:#edf0f4; border-radius:99px; overflow:hidden; }
+.bar b { display:block; height:100%; background:linear-gradient(90deg,#2f6df6,#16a36a); border-radius:99px; transition:width .6s cubic-bezier(.2,.8,.2,1); }
+.board { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; flex:1; min-height:0; }
+.col { background:#eef0f3; border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+.col h2 { font-size:14px; margin:2px 4px 2px; display:flex; gap:8px; align-items:center; }
+.col h2 span { color:var(--muted); font-weight:500; }
+.card { background:var(--panel); border-radius:11px; padding:14px 15px; box-shadow:0 1px 2px rgba(16,24,40,.06),0 0 0 1px rgba(16,24,40,.04); display:grid; grid-template-columns:22px 1fr; gap:4px 10px; transition:transform .35s, opacity .35s; }
+.card.new { animation:pop .45s cubic-bezier(.2,.9,.3,1.2); }
+@keyframes pop { from { transform:translateY(-8px) scale(.96); opacity:0; } }
+.chk { width:20px; height:20px; border-radius:6px; border:2px solid #c3c8d1; margin-top:1px; display:grid; place-items:center; }
+.card.done .chk { background:var(--ok); border-color:var(--ok); }
+.card.done .chk::after { content:""; width:5px; height:10px; border:solid #fff; border-width:0 2px 2px 0; transform:rotate(45deg) translate(-1px,-1px); }
+.card.done .t { color:var(--muted); text-decoration:line-through; }
+.t { font-weight:600; }
+.meta { grid-column:2; display:flex; gap:8px; align-items:center; color:var(--muted); font-size:13px; }
+.tag { font-size:12px; font-weight:600; padding:2px 8px; border-radius:99px; background:#eef3ff; color:var(--brand); }
+.tag.alta { background:#fff1e8; color:var(--warn); }
+.tag.ok { background:#e7f7ef; color:var(--ok); }
+.meta .av { width:22px; height:22px; font-size:10px; margin-left:auto; border:0; }
+dialog { border:0; border-radius:16px; padding:0; width:520px; box-shadow:0 24px 60px rgba(16,24,40,.25); }
+dialog::backdrop { background:rgba(20,25,35,.35); }
+.dlg { padding:24px; display:flex; flex-direction:column; gap:14px; }
+.dlg h3 { margin:0; font-size:19px; }
+input { font:inherit; font-size:16px; padding:11px 13px; border:1.5px solid var(--line); border-radius:10px; outline:none; }
+input:focus { border-color:var(--brand); box-shadow:0 0 0 4px #e3ecff; }
+.chips { display:flex; gap:8px; } .chip { background:#f1f3f6; color:#3b4250; padding:7px 13px; border-radius:99px; font-size:14px; }
+.chip.sel { background:#fff1e8; color:var(--warn); box-shadow:inset 0 0 0 1.5px var(--warn); font-weight:600; }
+.foot { display:flex; justify-content:flex-end; gap:10px; margin-top:6px; }
+.demo { position:fixed; right:18px; bottom:12px; font-size:12px; color:#9aa1ad; }
+</style></head>
+<body>
+<aside>
+  <div class="ws"><i></i>Equipe Produto</div>
+  <div class="nav">Início</div>
+  <div class="nav on">Lançamento 2.0 <small>12</small></div>
+  <div class="nav">Pesquisa com usuários <small>5</small></div>
+  <div class="nav">Site novo <small>8</small></div>
+  <div class="navh">Visualizações</div>
+  <div class="nav">Calendário</div>
+  <div class="nav">Relatórios</div>
+</aside>
+<main>
+  <header>
+    <h1>Lançamento 2.0</h1><div class="sp"></div>
+    <div><span class="av" style="background:#e8590c">AN</span><span class="av" style="background:#2f6df6">BR</span><span class="av" style="background:#16a36a">CA</span><span class="av" style="background:#8b5cf6">DI</span></div>
+    <button class="ghost">Compartilhar</button>
+    <button class="primary" id="new-task">+ Nova tarefa</button>
+  </header>
+  <p class="sub">Entrega prevista para sexta-feira · 3 pessoas</p>
+  <div class="prog"><b id="pct">58%</b><div class="bar"><b id="bar" style="width:58%"></b></div><span class="sub" style="margin:0" id="count">7 de 12 concluídas</span></div>
+  <div class="board">
+    <section class="col" id="todo"><h2>A fazer <span id="n-todo">3</span></h2>
+      <div class="card"><div class="chk"></div><div class="t">Revisar textos da página inicial</div><div class="meta"><span class="tag">Site</span>até qua<span class="av" style="background:#16a36a">CA</span></div></div>
+      <div class="card"><div class="chk"></div><div class="t">Preparar e-mail de lançamento</div><div class="meta"><span class="tag">Marketing</span>até qui<span class="av" style="background:#e8590c">AN</span></div></div>
+      <div class="card"><div class="chk"></div><div class="t">Atualizar capturas da loja</div><div class="meta"><span class="tag">Design</span>até sex<span class="av" style="background:#8b5cf6">DI</span></div></div>
+    </section>
+    <section class="col"><h2>Em andamento <span>2</span></h2>
+      <div class="card" id="c-doing"><div class="chk" id="chk-doing"></div><div class="t">Testar o instalador no Windows 10</div><div class="meta"><span class="tag alta">Alta</span>hoje<span class="av" style="background:#2f6df6">BR</span></div></div>
+      <div class="card"><div class="chk"></div><div class="t">Corrigir atalhos do editor</div><div class="meta"><span class="tag">App</span>amanhã<span class="av" style="background:#2f6df6">BR</span></div></div>
+    </section>
+    <section class="col" id="done"><h2>Concluído <span id="n-done">7</span></h2>
+      <div class="card done"><div class="chk"></div><div class="t">Novo fluxo de exportação</div><div class="meta"><span class="tag ok">Pronto</span>ontem<span class="av" style="background:#e8590c">AN</span></div></div>
+      <div class="card done"><div class="chk"></div><div class="t">Ícones em alta resolução</div><div class="meta"><span class="tag ok">Pronto</span>seg<span class="av" style="background:#8b5cf6">DI</span></div></div>
+    </section>
+  </div>
+  <div class="demo">Dados fictícios, só para demonstração</div>
+</main>
+<dialog id="dlg"><div class="dlg">
+  <h3>Nova tarefa</h3>
+  <input id="title" placeholder="O que precisa ser feito?" autocomplete="off">
+  <div class="chips"><span class="chip">Baixa</span><span class="chip">Média</span><span class="chip" id="prio-high">Alta</span></div>
+  <div class="foot"><button class="ghost">Cancelar</button><button class="primary" id="create">Criar tarefa</button></div>
+</div></dialog>
+<script>
+const $ = (s) => document.querySelector(s);
+let done = 7, total = 12, high = false;
+function progress() { const p = Math.round(done / total * 100); $('#pct').textContent = p + '%'; $('#bar').style.width = p + '%'; $('#count').textContent = `${done} de ${total} concluídas`; $('#n-done').textContent = done; }
+$('#new-task').onclick = () => { $('#dlg').showModal(); $('#title').value = ''; high = false; $('#prio-high').classList.remove('sel'); setTimeout(() => $('#title').focus(), 30); };
+$('#prio-high').onclick = () => { high = !high; $('#prio-high').classList.toggle('sel', high); };
+$('#create').onclick = () => {
+  const c = document.createElement('div'); c.className = 'card new';
+  c.innerHTML = `<div class="chk"></div><div class="t"></div><div class="meta"><span class="tag ${high ? 'alta' : ''}">${high ? 'Alta' : 'Geral'}</span>hoje<span class="av" style="background:#2f6df6">BR</span></div>`;
+  c.querySelector('.t').textContent = $('#title').value || 'Nova tarefa';
+  $('#todo h2').after(c); $('#n-todo').textContent = Number($('#n-todo').textContent) + 1; total++; progress(); $('#dlg').close();
+};
+$('#chk-doing').onclick = () => { const c = $('#c-doing'); if (c.classList.contains('done')) return; c.classList.add('done'); setTimeout(() => { $('#done h2').after(c); c.classList.add('new'); done++; progress(); }, 450); };
+document.querySelectorAll('.ghost').forEach((b) => { if (b.textContent === 'Cancelar') b.onclick = () => $('#dlg').close(); });
+</script>
+</body></html>

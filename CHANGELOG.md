@@ -7,6 +7,9 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 ### Adicionado
 - **Salvar predefinição no editor:** botão “Salvar” no topo do painel do editor. Dá um nome e os ajustes atuais (fundo, cursor, cliques, zoom, webcam e áudio) ficam guardados para as próximas gravações; com o mesmo nome, pergunta se quer substituir. Ao lado, “Aplicar predefinição…” aplica qualquer uma ao projeto aberto (Ctrl+Z desfaz).
 
+### Documentação
+- Fotos, banner e GIF do README trocados por uma gravação real feita com o Smoove (mouse e digitação de verdade, numa página de demonstração com dados fictícios). Dá para refazer com `SMOOVE_README_MEDIA=1 npx playwright test readme-media`.
+
 ## [0.1.0] — 2026-12-21
 
 Primeira versão. Projeto derivado do [Mouse Studio](https://github.com/moego0/Mouse-Studio) (MIT); veja [NOTICE.md](NOTICE.md) para o que foi reaproveitado.

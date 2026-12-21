@@ -24,6 +24,9 @@ O Smoove é um app para Windows que grava a tela, a webcam e o áudio e transfor
 
 Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 
+<p align="center"><img src="docs/demo.gif" alt="Gravação real feita com o Smoove: o zoom acompanha o mouse enquanto uma tarefa é criada num quadro de tarefas" width="800"></p>
+<p align="center"><sub>Gravação real feita com o Smoove neste PC, editada com a predefinição “Fluido (estilo Apple)” e exportada sem retoques. O mouse e a digitação são de verdade; o quadro de tarefas é uma página de demonstração com dados fictícios (<a href="scripts/demo">scripts/demo</a>).</sub></p>
+
 > **A interface do app é em português.**
 >
 > **Versão 0.1.0, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
@@ -65,7 +68,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 
 | Editor | Gravar |
 |---|---|
-| ![Editor com zoom, cursor e webcam](docs/screenshots/editor.png) | ![Escolha da tela e dos dispositivos](docs/screenshots/record.png) |
+| ![Editor com uma gravação real, zoom automático e cursor fluido](docs/screenshots/editor.png) | ![Escolha da tela e dos dispositivos](docs/screenshots/record.png) |
 | **Exportar** | **Ajustes** |
 | ![Exportação concluída com fps, CPU e GPU](docs/screenshots/export.png) | ![Ajustes e teste de encoders](docs/screenshots/settings.png) |
 
