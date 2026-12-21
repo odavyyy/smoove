@@ -22,6 +22,7 @@ import { nowEpoch } from './capture/clock';
 import { startExport, cancelExport, registerExportIpc, exportTmpDir, exportActive } from './export/manager';
 import { Updater } from './updater';
 import { RELEASES_PAGE } from '@core/update/release';
+import { clampFps } from '@shared/fps';
 
 registerSchemePrivileges();
 app.setAppUserModelId(BRANDING.appId);
@@ -296,7 +297,8 @@ function registerIpc(): void {
     const probe = await getProbe();
     const encoders = probe.encoders.filter((x) => x.codec === 'h264' && x.works && x.id !== 'h264_mf').map((x) => x.id);
     const target = await resolveTarget(ff, o.source);
-    const s = new RecordingSession({ ffmpeg: ff, target, fps: o.fps, scale: o.scale, backend: o.backend, encoders, name: o.name, cursorOnly: !!o.cursorOnly });
+    const fps = clampFps(o.fps);
+    const s = new RecordingSession({ ffmpeg: ff, target, fps, scale: o.scale, backend: o.backend, encoders, name: o.name, cursorOnly: !!o.cursorOnly });
     s.onFatal = (msg) => mainWin?.webContents.send('rec:fatal', msg);
     await s.start();
     rec = s;
@@ -437,6 +439,7 @@ function registerIpc(): void {
     if (exportActive()) throw new Error('Já existe uma exportação em andamento.');
     const ff = await ffmpegPath();
     const probe = await getProbe();
+    req.settings = { ...req.settings, fps: clampFps(req.settings.fps) };
     if (req.settings.transparent) {
       // cursor layer: fixed alpha format, at the recorded screen's own size so it lines up
       const fmt = transparentFormat(req.settings);

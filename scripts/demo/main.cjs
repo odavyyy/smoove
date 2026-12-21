@@ -4,7 +4,11 @@ const { app, BrowserWindow, screen } = require('electron');
 const path = require('node:path');
 app.whenReady().then(() => {
   const { bounds } = screen.getPrimaryDisplay();
-  const win = new BrowserWindow({ ...bounds, frame: false, fullscreen: true, alwaysOnTop: true, backgroundColor: '#f6f7f9', webPreferences: { sandbox: true } });
+  // SMOOVE_DEMO_WINDOWED=1: an ordinary window (not fullscreen), for capture-rate tests
+  const windowed = process.env.SMOOVE_DEMO_WINDOWED === '1';
+  const win = new BrowserWindow({ ...(windowed ? { x: 160, y: 90, width: 1600, height: 900 } : bounds), frame: windowed, fullscreen: !windowed, alwaysOnTop: true, backgroundColor: '#f6f7f9', webPreferences: { sandbox: true } });
   win.setAlwaysOnTop(true, 'screen-saver');
-  win.loadFile(path.join(__dirname, 'index.html'));
+  // a test page can be passed as an argument (tests/e2e/high-fps.spec.ts)
+  const page = process.argv.find((a) => a.endsWith('.html'));
+  win.loadFile(page ?? path.join(__dirname, 'index.html'));
 });

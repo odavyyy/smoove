@@ -34,7 +34,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
 ## Features
 
 - **Recording**
-  - Full screen, window or region at 24, 30 or 60 fps, with resolution scaling.
+  - Full screen, window or region at any frame rate you type (1 to 240), with resolution scaling. Above 60 fps the capture does not get every new screen frame (see [limitations](docs/LIMITATIONS.md), Portuguese).
   - **Mouse only:** records just the movement and clicks, no screen capture (much lighter). Exports the cursor on a transparent background to lay over a recording from OBS or another app.
   - Pause/resume, countdown, configurable global hotkeys and a floating bar that never shows up in the video.
   - Webcam, microphone and system audio recorded alongside and synced on the app's clock, with manual fine-tuning.

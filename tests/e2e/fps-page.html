@@ -1,0 +1,6 @@
+<!doctype html><html><body style="margin:0;cursor:none"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>
+<script>
+// Changes colour on every display refresh, so each distinct captured frame is countable.
+const c = document.getElementById('c'); const g = c.getContext('2d'); c.width = 64; c.height = 36; let n = 0;
+(function f() { n++; g.fillStyle = `hsl(${(n * 47) % 360} 80% ${30 + (n % 5) * 8}%)`; g.fillRect(0, 0, 64, 36); requestAnimationFrame(f); })();
+</script></body></html>

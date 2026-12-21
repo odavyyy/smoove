@@ -18,7 +18,7 @@ export type SourceSpec =
   | { kind: 'window'; sourceId: string; label: string }
   | { kind: 'region'; rect: { x: number; y: number; w: number; h: number }; label: string }; // rect in DIP
 
-export interface PhysDisplay { id: string; rect: { x: number; y: number; w: number; h: number }; primary: boolean; scaleFactor: number; label: string }
+export interface PhysDisplay { id: string; rect: { x: number; y: number; w: number; h: number }; primary: boolean; scaleFactor: number; label: string; /** Hz (0 when unknown). */ refreshRate: number }
 
 export function physicalDisplays(): PhysDisplay[] {
   const primary = screen.getPrimaryDisplay().id;
@@ -27,7 +27,7 @@ export function physicalDisplays(): PhysDisplay[] {
       x: Math.round(d.bounds.x * d.scaleFactor), y: Math.round(d.bounds.y * d.scaleFactor),
       width: Math.round(d.bounds.width * d.scaleFactor), height: Math.round(d.bounds.height * d.scaleFactor),
     };
-    return { id: String(d.id), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, primary: d.id === primary, scaleFactor: d.scaleFactor, label: d.label || `Monitor ${d.id}` };
+    return { id: String(d.id), rect: { x: r.x, y: r.y, w: r.width, h: r.height }, primary: d.id === primary, scaleFactor: d.scaleFactor, label: d.label || `Monitor ${d.id}`, refreshRate: Math.round(d.displayFrequency || 0) };
   });
 }
 

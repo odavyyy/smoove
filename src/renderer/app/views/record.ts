@@ -3,6 +3,7 @@ import type { AppCtx, View } from '../main';
 import { DeviceCapture, levelMeter } from '../capture';
 import { applyPresetToEdit, type Preset } from '@core/project/presets';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
+import { fpsField, captureFpsHint } from '../fps';
 
 interface SourceItem { id: string; name: string; displayId: string; kind: 'display' | 'window'; thumbnail: string; icon: string }
 type Spec = { kind: 'display'; displayId: string; label: string; sourceId: string } | { kind: 'window'; sourceId: string; label: string } | { kind: 'region'; rect: { x: number; y: number; w: number; h: number }; label: string };
@@ -13,6 +14,14 @@ export function recordView(ctx: AppCtx): View {
   let presets: Preset[] = [];
   let presetId = '';
   let spec: Spec | null = null;
+  // refresh rate of the screens, for the fps hints
+  let displays: Array<{ id: string; primary: boolean; refreshRate: number }> = [];
+  const displayHz = (): number => {
+    const sp = spec;
+    const d = sp?.kind === 'display' ? displays.find((x) => x.id === String(sp.displayId)) : displays.find((x) => x.primary);
+    return d?.refreshRate ?? 0;
+  };
+  void window.smoove.app.info().then((i: { displays?: typeof displays }) => { displays = i.displays ?? []; if (state === 'idle' && side.isConnected) renderSide(); });
   let sourceTab: 'display' | 'window' = 'display';
   let sources: SourceItem[] = [];
   let devices: MediaDeviceInfo[] = [];
@@ -129,7 +138,8 @@ export function recordView(ctx: AppCtx): View {
       }),
       toggle('Gravar só o mouse', !!r.cursorOnly, (v) => { saveRec({ cursorOnly: v }); renderSide(); }),
       r.cursorOnly ? h('p.small.muted.hint', 'Grava só o movimento e os cliques do mouse, sem capturar a tela: fica bem mais leve. Na exportação sai só o cursor com fundo transparente (ProRes 4444 ou WebM), no tamanho e na posição da tela, para colocar por cima de outra gravação (OBS, por exemplo) e sincronizar no seu editor.') : null,
-      seg('Quadros por segundo', r.fps, [[24, '24'], [30, '30'], [60, '60']], (v) => saveRec({ fps: v })),
+      h('div.field', h('div.label', 'Quadros por segundo'), fpsField(r.fps, [24, 30, 60, ...(displayHz() >= 120 ? [120] : []), ...(displayHz() >= 240 ? [240] : []), displayHz()], (v) => { saveRec({ fps: v }); renderSide(); })),
+      h('p.small.muted.hint', captureFpsHint(r.fps, displayHz(), !!r.cursorOnly)),
       r.cursorOnly ? null : seg('Resolução', r.scale, [[1, '100%'], [0.75, '75%'], [0.5, '50%']], (v) => saveRec({ scale: v })),
       r.cursorOnly ? null : select('Webcam', r.webcamId, [['', 'Sem webcam'], ...cams.map((d, i) => [d.deviceId, d.label || `Câmera ${i + 1}`] as [string, string])], async (v) => { saveRec({ webcamId: v }); await previewCam(); renderSide(); }),
       r.webcamId && !r.cursorOnly ? seg('Qualidade da webcam', r.webcamQuality, [['720p', '720p'], ['1080p', '1080p']], (v) => saveRec({ webcamQuality: v })) : null,

@@ -3,6 +3,7 @@ import type { AppCtx, View } from '../main';
 import { renderSections, objectBinding, type Section } from '../controls';
 import { CODEC_CONTAINERS, CONTAINER_AUDIO, QUALITY_PROFILES, suggestedBitrate, even, type Codec, type ExportSettings } from '@core/export/encoders';
 import { outputSize } from '../../render/scene';
+import { fpsField } from '../fps';
 import { totalOut } from '@core/time/timeline';
 import type { ExportProgress } from '@shared/ipc';
 
@@ -63,6 +64,18 @@ export function exportView(ctx: AppCtx): View {
     return list;
   }
 
+  function exportFpsHint(): string {
+    const f = s.fps;
+    const recFps = rec.screen.fps;
+    const parts = [f < 24 ? 'Abaixo de 24 fps o movimento fica travado.' : f <= 30 ? 'Padrão para tutoriais e redes sociais. Arquivo menor.' : f <= 60 ? 'Movimento do mouse e rolagem bem mais fluidos. Arquivo maior.' : 'Muito fluido, arquivo bem maior e exportação mais lenta. O YouTube e a maioria das redes reproduzem no máximo 60 fps.'];
+    if (f > recFps && rec.screen.backend !== 'cursor-only') parts.push(`A tela foi gravada a ${recFps} fps: acima disso, a imagem da tela repete quadros, mas o cursor, os cliques e o zoom são desenhados a cada quadro.`);
+    return parts.join(' ');
+  }
+
+  function fpsControl(hint: string): Section['controls'][number] {
+    return { kind: 'custom', label: 'Quadros por segundo', hint, render: () => fpsField(s.fps, [24, 30, 60, 120], (v) => { s.fps = v; profile = 'custom'; save(); refresh(); }) };
+  }
+
   function alphaSection(): Section {
     return {
       title: 'Só o cursor (fundo transparente)',
@@ -91,7 +104,7 @@ export function exportView(ctx: AppCtx): View {
     const isGif = s.container === 'gif';
     if (alpha) {
       return [alphaSection(), { title: 'Imagem', controls: [
-        { kind: 'segmented', path: 'fps', label: 'Quadros por segundo', options: [['24', '24'], ['30', '30'], ['60', '60']], hint: 'Use o mesmo fps da outra gravação.' },
+        fpsControl('Use o mesmo fps da outra gravação. O cursor é desenhado a cada quadro, então fica fluido em qualquer fps.'),
       ] }, ...baseSections(false).filter((x) => x.title === 'Trecho')];
     }
     return [alphaSection(), ...baseSections(isGif)];
@@ -143,7 +156,7 @@ export function exportView(ctx: AppCtx): View {
           }, when: () => !isGif },
           { kind: 'slider', path: 'width', label: 'Largura', min: 128, max: 7680, step: 2, when: () => resKey === 'custom' && !isGif },
           { kind: 'slider', path: 'height', label: 'Altura', min: 128, max: 4320, step: 2, when: () => resKey === 'custom' && !isGif },
-          { kind: 'segmented', path: 'fps', label: 'Quadros por segundo', options: [['24', '24'], ['30', '30'], ['60', '60']].map(([a, b]) => [a, b]) as Array<[string, string]>, describe: { '24': 'Visual de cinema. Arquivo menor.', '30': 'Padrão para tutoriais e redes sociais.', '60': 'Movimento do mouse e rolagem bem mais fluidos. Arquivo maior.' }, when: () => !isGif },
+          { ...fpsControl(exportFpsHint()), when: () => !isGif },
           { kind: 'slider', path: 'gif.width', label: 'Largura do GIF', min: 160, max: 1600, step: 2, when: () => isGif },
           { kind: 'slider', path: 'gif.fps', label: 'Quadros por segundo', min: 5, max: 30, step: 1, when: () => isGif },
           { kind: 'select', path: 'gif.dither', label: 'Pontilhado', options: [['sierra2_4a', 'Sierra (padrão)'], ['floyd_steinberg', 'Floyd–Steinberg'], ['bayer', 'Bayer'], ['none', 'Nenhum']], describe: { sierra2_4a: 'GIF só tem 256 cores; o pontilhado mistura pontinhos para imitar as que faltam. Este é o melhor equilíbrio.', floyd_steinberg: 'Gradientes mais suaves, mas pode “chiar” em áreas lisas.', bayer: 'Padrão em grade, regular. Arquivo um pouco menor.', none: 'Sem mistura: cores em faixas, mas texto e interface ficam mais limpos e o arquivo, menor.' }, when: () => isGif },

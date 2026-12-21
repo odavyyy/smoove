@@ -138,6 +138,12 @@ test('screenshots of every view', async () => {
   await page.waitForTimeout(3000);
   await scrub(page);
   await page.screenshot({ path: '.shots/6-record.png' });
+  // typed frame rate
+  await page.fill('input[aria-label="Quadros por segundo (número)"]', '144');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('p.hint:has-text("Acima de 60 fps")')).toBeVisible();
+  expect((await page.evaluate(() => (window as any).smoove.settings.get())).recording.fps).toBe(144);
+  await page.screenshot({ path: '.shots/6c-record-144fps.png' });
   await page.click('.field:has-text("Gravar só o mouse") label.switch');
   await expect(page.locator('select[aria-label="Webcam"]')).toHaveCount(0);
   await page.screenshot({ path: '.shots/6b-record-mouse-only.png' });

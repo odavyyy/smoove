@@ -34,7 +34,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 ## Funcionalidades
 
 - **Gravação**
-  - Tela inteira, janela ou região, com 24, 30 ou 60 fps e escala de resolução.
+  - Tela inteira, janela ou região, no fps que você digitar (1 a 240) e com escala de resolução. Acima de 60 fps a captura não pega todos os quadros novos da tela (veja [limitações](docs/LIMITATIONS.md)).
   - **Só o mouse:** grava só o movimento e os cliques, sem capturar a tela (bem mais leve). Exporta o cursor com fundo transparente para colocar por cima de uma gravação do OBS ou de outro programa.
   - Pausar e continuar, contagem regressiva, atalhos globais configuráveis e uma barra flutuante que não aparece no vídeo.
   - Webcam, microfone e áudio do sistema gravados junto e sincronizados pelo relógio do app, com ajuste fino manual.

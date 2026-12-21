@@ -46,3 +46,15 @@ describe('mouse-only placeholder video', () => {
     expect(a).toContain('-g 60');
   });
 });
+
+import { clampFps } from '@shared/fps';
+describe('typed frame rate', () => {
+  it('rounds and keeps 1..240', () => {
+    expect(clampFps('144')).toBe(144);
+    expect(clampFps(119.6)).toBe(120);
+    expect(clampFps(500)).toBe(240);
+    expect(clampFps(0, 30)).toBe(30);
+    expect(clampFps('abc', 60)).toBe(60);
+    expect(clampFps(-5, 60)).toBe(60);
+  });
+});
