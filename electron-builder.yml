@@ -18,8 +18,10 @@ extraResources:
   - from: resources/models
     to: models
     filter: ["*.tflite"]
+  # only the vision runtime is used (FilesetResolver.forVisionTasks); mask_tracker is not
   - from: node_modules/@mediapipe/tasks-vision/wasm
     to: mediapipe-wasm
+    filter: ["vision_wasm_*"]
   - from: resources/icon.png
     to: icon.png
   - from: LICENSE
