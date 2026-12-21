@@ -2,27 +2,7 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
-
-### Adicionado
-- **Ajustes → Diagnóstico:** testa cada encoder com 120 quadros reais e as duas capturas de tela e gera um único `.txt` anônimo (sistema, GPU e driver, versão do FFmpeg, comando exato, tempo, fps, mensagens do FFmpeg e motivo da falha em português), com botão para abrir a pasta.
-- Build de teste `npm run dist:dev` ("Smoove Dev", portátil + zip, pasta de dados própria, log detalhado ligado).
-- Modo de log detalhado (`SMOOVE_VERBOSE=1`): todos os comandos e mensagens do FFmpeg.
-- `CaptureBackend`: a gravação não depende mais da implementação da captura, preparando o módulo nativo (Windows Graphics Capture).
-- **Cursor "Fluido (estilo Apple)":** seta com todos os cantos arredondados, rastro de movimento (motion blur) e balanço de pêndulo ao parar. Vem como estilo pronto do cursor e como preset; cada efeito também tem seu próprio controle. A ponta do cursor não se mexe com o balanço, então os cliques continuam no lugar certo. Prévia e exportação desenham igual.
-- **Atualizações (Ajustes → Atualizações):** verificar agora, ver as novidades, baixar e instalar a versão nova. O arquivo é conferido com a soma SHA-256 publicada na mesma versão antes de ser usado. Instalado: abre o instalador; portátil: salva a versão nova ao lado e reabre; .zip: salva o pacote novo.
-- **Aviso de versão nova no app:** faixa no topo com Atualizar / Ver novidades / Depois e um indicador na barra de título. A busca roda ao abrir e a cada 6 horas e pode ser desligada.
-- Estilos prontos do cursor: Clássico, Fluido (estilo Apple), Minimalista e Destaque.
-- Release: `.zip`, código-fonte e `SHA256SUMS.txt` junto com o instalador e o portátil; notas em `docs/releases/`.
-
-### Alterado
-- Privacidade: o app continua bloqueando toda conexão de rede, com uma exceção: a busca por atualizações no GitHub, que usa uma sessão de rede própria e só alcança o GitHub por HTTPS.
-- Todas as opções do editor e da exportação agora explicam o que fazem: cada seção tem uma introdução, cada controle uma dica, e listas e botões de escolha descrevem a opção selecionada (ex.: Bordas Travar/Elástica/Livre, Tempo para ativar, controle de taxa, intervalo de keyframes).
-- Encoders AMD e Intel aparecem como "não testado em hardware AMD/Intel" na exportação e nos Ajustes.
-- Nomes dos arquivos: `Smoove-Setup-x.y.z.exe`, `Smoove-x.y.z-portatil.exe`, `Smoove-x.y.z-win-x64.zip`.
-- README em português e inglês (`README.en.md`), com banner e botões de download.
-
-## [0.1.0] — 2026-12-20
+## [0.1.0] — 2026-12-21
 
 Primeira versão. Projeto derivado do [Mouse Studio](https://github.com/moego0/Mouse-Studio) (MIT); veja [NOTICE.md](NOTICE.md) para o que foi reaproveitado.
 
@@ -41,7 +21,26 @@ Primeira versão. Projeto derivado do [Mouse Studio](https://github.com/moego0/M
 - Predefinições (demo, tutorial, apresentação, com e sem webcam, 4K, redes sociais), salvar a partir de um projeto, importar e exportar.
 - Recuperação de gravações interrompidas por travamento.
 - Instalador NSIS e versão portátil para Windows x64 (a versão portátil foi executada; o instalador foi gerado mas ainda não foi executado).
+- **Ajustes → Diagnóstico:** testa cada encoder com 120 quadros reais e as duas capturas de tela e gera um único `.txt` anônimo (sistema, GPU e driver, versão do FFmpeg, comando exato, tempo, fps, mensagens do FFmpeg e motivo da falha em português), com botão para abrir a pasta.
+- Build de teste `npm run dist:dev` ("Smoove Dev", portátil + zip, pasta de dados própria, log detalhado ligado).
+- Modo de log detalhado (`SMOOVE_VERBOSE=1`): todos os comandos e mensagens do FFmpeg.
+- `CaptureBackend`: a gravação não depende mais da implementação da captura, preparando o módulo nativo (Windows Graphics Capture).
+- **Cursor "Fluido (estilo Apple)":** seta com todos os cantos arredondados, rastro de movimento (motion blur) e balanço de pêndulo ao parar. Vem como estilo pronto do cursor e como preset; cada efeito também tem seu próprio controle. A ponta do cursor não se mexe com o balanço, então os cliques continuam no lugar certo. Prévia e exportação desenham igual.
+- **Atualizações (Ajustes → Atualizações):** verificar agora, ver as novidades, baixar e instalar a versão nova. O arquivo é conferido com a soma SHA-256 publicada na mesma versão antes de ser usado. Instalado: abre o instalador; portátil: salva a versão nova ao lado e reabre; .zip: salva o pacote novo.
+- **Aviso de versão nova no app:** faixa no topo com Atualizar / Ver novidades / Depois e um indicador na barra de título. A busca roda ao abrir e a cada 6 horas e pode ser desligada.
+- Estilos prontos do cursor: Clássico, Fluido (estilo Apple), Minimalista e Destaque.
+- Release: `.zip`, código-fonte e `SHA256SUMS.txt` junto com o instalador e o portátil; notas em `docs/releases/`.
 
 ### Segurança e privacidade
 - Nenhuma requisição de rede sai do app; a telemetria do MediaPipe é bloqueada.
 - Câmera e microfone só são abertos quando o usuário escolhe um dispositivo.
+
+### Alterado
+- Privacidade: o app continua bloqueando toda conexão de rede, com uma exceção: a busca por atualizações no GitHub, que usa uma sessão de rede própria e só alcança o GitHub por HTTPS.
+- Todas as opções do editor e da exportação agora explicam o que fazem: cada seção tem uma introdução, cada controle uma dica, e listas e botões de escolha descrevem a opção selecionada (ex.: Bordas Travar/Elástica/Livre, Tempo para ativar, controle de taxa, intervalo de keyframes).
+- Encoders AMD e Intel aparecem como "não testado em hardware AMD/Intel" na exportação e nos Ajustes.
+- Nomes dos arquivos: `Smoove-Setup-x.y.z.exe`, `Smoove-x.y.z-portatil.exe`, `Smoove-x.y.z-win-x64.zip`.
+- README em português e inglês (`README.en.md`), com banner e botões de download.
+
+### Corrigido
+- Exportação parava em máquinas sem decodificação de vídeo por hardware (máquinas virtuais, alguns drivers): o Chromium dizia que a decodificação por hardware funcionava e falhava em seguida. Agora o app troca para decodificação por software sozinho. Encontrado pelo teste de exportação no GitHub.

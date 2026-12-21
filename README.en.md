@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  Windows 10/11 64-bit (tested on 11 only) · not code-signed (<a href="#install">see how to install</a>) · the published files have not been tested yet · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">all versions</a>
+  Windows 10/11 64-bit (tested on 11 only) · not code-signed (<a href="#install">see how to install</a>) · the installer has not been tested · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">all versions</a>
 </p>
 <!-- botoes:fim -->
 
@@ -82,10 +82,10 @@ Use the buttons at the top or the [Releases](../../releases) page.
 | File | What it is | Was the published file tested? |
 |---|---|---|
 | `Smoove-Setup-0.1.0.exe` | Installer, per user; you choose the folder. | **No** |
-| `Smoove-0.1.0-portatil.exe` | Single file. Unpacks on every launch, so it opens a bit slower. | **No** |
-| `Smoove-0.1.0-win-x64.zip` | Extract anywhere and run `Smoove.exe`. | **No** |
+| `Smoove-0.1.0-portatil.exe` | Single file. Unpacks on every launch, so it opens a bit slower. | **Yes**: launched, tested the encoders and checked for updates |
+| `Smoove-0.1.0-win-x64.zip` | Extract anywhere and run `Smoove.exe`. | **Yes**: passed the packaged-app test (FFmpeg, models, mouse hook, blur export, updates) |
 
-Before publishing, a local build of this version passed the automated tests (the folder that becomes the `.zip`), and the local portable was launched and ran the encoder test. The files built by GitHub have not been run yet.
+These are the files built by GitHub: their SHA-256 sums match, the `.zip` passed the automated packaged-app tests and the portable was launched and ran the encoder test. The installer has not been run.
 
 The builds are **not code-signed**, so Windows SmartScreen may warn you ("More info", then "Run anyway"). Check the file against the release's `SHA256SUMS.txt` first:
 

@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · os arquivos publicados ainda não foram testados · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
+  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · o instalador ainda não foi testado · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.0/Smoove-0.1.0-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
 </p>
 <!-- botoes:fim -->
 
@@ -82,10 +82,10 @@ Use os botões no topo ou a página de [Releases](../../releases).
 | Arquivo | O que é | O arquivo publicado foi testado? |
 |---|---|---|
 | `Smoove-Setup-0.1.0.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
-| `Smoove-0.1.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Não** |
-| `Smoove-0.1.0-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Não** |
+| `Smoove-0.1.0-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Sim**: abriu, testou os encoders e buscou atualizações |
+| `Smoove-0.1.0-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Sim**: passou no teste do app empacotado (FFmpeg, modelos, mouse, exportação com desfoque, atualizações) |
 
-Antes da publicação, uma compilação local desta versão passou nos testes automatizados (a pasta que vira o `.zip`), e o portátil local foi aberto e testou os encoders. Os arquivos gerados pelo GitHub ainda não foram executados.
+Os arquivos acima são os gerados pelo GitHub: as somas SHA-256 conferem, o `.zip` passou nos testes automatizados do app empacotado e o portátil foi aberto e testou os encoders. O instalador não foi executado.
 
 Os executáveis **não têm assinatura digital**, então o SmartScreen do Windows pode avisar ("Mais informações" e depois "Executar assim mesmo"). Antes disso, confira o arquivo com o `SHA256SUMS.txt` da release:
 
