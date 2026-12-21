@@ -12,3 +12,4 @@ playwright-report/
 resources/models/*.tflite
 resources/models/*.task
 .shots
+probe-report.json
