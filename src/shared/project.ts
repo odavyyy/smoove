@@ -143,7 +143,7 @@ export interface ZoomSettings {
 
 export interface ClickZoomRule { enabled: boolean; zoom: number; hold: number }
 
-export type CursorShape = 'arrow' | 'arrowRound' | 'pointer' | 'dot' | 'ring' | 'crosshair' | 'image';
+export type CursorShape = 'arrow' | 'arrowRound' | 'macos' | 'pointer' | 'dot' | 'ring' | 'crosshair' | 'image';
 export type ClickEffect = 'none' | 'ripple' | 'waves' | 'orb' | 'pressure' | 'spotlight';
 
 export interface CursorStyle {
@@ -162,6 +162,8 @@ export interface CursorStyle {
   tilt: number;                // degrees of motion tilt (0 = off)
   hideWhenIdle: number;        // s idle before fading out (0 = never)
   pressScale: number;          // scale while pressed (1 = none)
+  motionBlur: number;          // 0 (off) .. 1: trail of fading copies along the last ~60 ms of movement
+  wobble: number;              // 0 (off) .. 1: pendulum swing around the tip driven by acceleration (sways when stopping)
   clickLeft: ClickStyle;
   clickRight: ClickStyle;
   clickMiddle: ClickStyle;

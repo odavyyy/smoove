@@ -9,9 +9,12 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Build de teste `npm run dist:dev` ("Smoove Dev", portátil + zip, pasta de dados própria, log detalhado ligado).
 - Modo de log detalhado (`SMOOVE_VERBOSE=1`): todos os comandos e mensagens do FFmpeg.
 - `CaptureBackend`: a gravação não depende mais da implementação da captura, preparando o módulo nativo (Windows Graphics Capture).
+- **Cursor "Fluido (estilo Apple)":** seta com todos os cantos arredondados, rastro de movimento (motion blur) e balanço de pêndulo ao parar. Vem como estilo pronto do cursor e como preset; cada efeito também tem seu próprio controle. A ponta do cursor não se mexe com o balanço, então os cliques continuam no lugar certo. Prévia e exportação desenham igual.
+- Estilos prontos do cursor: Clássico, Fluido (estilo Apple), Minimalista e Destaque.
 - Release: `.zip`, código-fonte e `SHA256SUMS.txt` junto com o instalador e o portátil; notas em `docs/releases/`.
 
 ### Alterado
+- Todas as opções do editor e da exportação agora explicam o que fazem: cada seção tem uma introdução, cada controle uma dica, e listas e botões de escolha descrevem a opção selecionada (ex.: Bordas Travar/Elástica/Livre, Tempo para ativar, controle de taxa, intervalo de keyframes).
 - Encoders AMD e Intel aparecem como "não testado em hardware AMD/Intel" na exportação e nos Ajustes.
 - Nomes dos arquivos: `Smoove-Setup-x.y.z.exe`, `Smoove-x.y.z-portatil.exe`, `Smoove-x.y.z-win-x64.zip`.
 - README em português e inglês (`README.en.md`), com banner e botões de download.

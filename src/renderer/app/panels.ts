@@ -6,6 +6,7 @@
 import type { Section } from './controls';
 import { h } from './ui';
 import type { EditState } from '@shared/project';
+import { CURSOR_STYLES, applyCursorStyle, matchCursorStyle } from '@core/cursor/styles';
 
 const POSITIONS: Array<[string, number, number]> = [['superior esquerdo', 0.14, 0.2], ['superior direito', 0.86, 0.2], ['centro', 0.5, 0.5], ['inferior esquerdo', 0.14, 0.8], ['inferior direito', 0.86, 0.8]];
 
@@ -87,10 +88,24 @@ export const CANVAS: Section[] = [
 
 export const CURSOR: Section[] = [
   {
-    title: 'Aparência', intro: 'O cursor é redesenhado a partir do movimento gravado. Mudar aqui não exige gravar de novo.', toggle: 'cursor.visible', controls: [
-      { kind: 'select', path: 'cursor.shape', label: 'Forma', options: [['arrow', 'Seta'], ['arrowRound', 'Seta arredondada'], ['pointer', 'Mão'], ['dot', 'Ponto'], ['ring', 'Anel'], ['crosshair', 'Mira'], ['image', 'Imagem própria']], describe: {
+    title: 'Aparência', intro: 'O cursor é redesenhado a partir do movimento gravado, então mudar aqui não exige gravar de novo. Um estilo pronto aplica forma, cores e movimento de uma vez; qualquer ajuste depois vira “Personalizado”.', toggle: 'cursor.visible', controls: [
+      { kind: 'custom', label: 'Estilo pronto', render: (b) => {
+        const cur = matchCursorStyle((b.state() as S).cursor);
+        const sel = h('select', { 'aria-label': 'Estilo pronto do cursor', onchange: () => {
+          if (sel.value === 'custom') return;
+          const next = applyCursorStyle((b.state() as S).cursor, sel.value);
+          b.set('cursor', next); // one update: the inspector re-renders once, with every value applied
+        } }, ...CURSOR_STYLES.map((x) => h('option', { value: x.id, selected: x.id === cur }, x.name)), h('option', { value: 'custom', selected: cur === 'custom', disabled: cur !== 'custom' }, 'Personalizado'));
+        return sel;
+      } },
+      { kind: 'custom', render: (b) => {
+        const cur = matchCursorStyle((b.state() as S).cursor);
+        return h('p.section-intro', { style: 'margin:-6px 0 0' }, CURSOR_STYLES.find((x) => x.id === cur)?.description ?? 'Personalizado: seus próprios ajustes. Escolha um estilo acima para recomeçar dele.');
+      } },
+      { kind: 'select', path: 'cursor.shape', label: 'Forma', options: [['arrow', 'Seta'], ['arrowRound', 'Seta arredondada'], ['macos', 'Arredondada (Apple)'], ['pointer', 'Mão'], ['dot', 'Ponto'], ['ring', 'Anel'], ['crosshair', 'Mira'], ['image', 'Imagem própria']], describe: {
         arrow: 'A seta clássica do sistema.',
         arrowRound: 'Seta com cantos arredondados, mais moderna.',
+        macos: 'Seta com todos os cantos arredondados, inspirada no macOS. Fica melhor escura com contorno branco.',
         pointer: 'A mãozinha de link.',
         dot: 'Um ponto, discreto. Bom para tutoriais em que o cursor não é o foco.',
         ring: 'Um anel vazado que não cobre o que está embaixo.',
@@ -112,6 +127,8 @@ export const CURSOR: Section[] = [
         linear: 'Liga os pontos em linha reta. Mais fiel, porém mais duro.',
       } },
       { kind: 'slider', path: 'cursor.tilt', label: 'Inclinação no movimento', min: 0, max: 30, step: 1, unit: '°', hint: 'O cursor inclina para o lado em que está indo, como se tivesse peso. 0° = sem inclinação.' },
+      { kind: 'slider', path: 'cursor.motionBlur', label: 'Rastro de movimento (motion blur)', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Em movimentos rápidos, o cursor deixa um rastro que some, como numa câmera. Parado, não aparece nada. 0% = desligado.' },
+      { kind: 'slider', path: 'cursor.wobble', label: 'Balanço ao parar', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'O cursor balança como um pêndulo pendurado pela ponta: atrasa um pouco ao arrancar e balança ao parar, até se acomodar. A ponta continua exatamente no lugar do clique. 0% = desligado.' },
       { kind: 'slider', path: 'cursor.pressScale', label: 'Escala ao clicar', min: 0.6, max: 1.2, step: 0.01, unit: '×', hint: 'O cursor encolhe (abaixo de 1×) ou cresce (acima de 1×) enquanto o botão está apertado.' },
       { kind: 'slider', path: 'cursor.hideWhenIdle', label: 'Esconder parado após', min: 0, max: 10, step: 0.5, unit: 's', hint: 'Some com o cursor depois de ficar parado esse tempo; ele volta ao mexer. 0 = nunca esconder.' },
     ],

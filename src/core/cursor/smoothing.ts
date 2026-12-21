@@ -23,11 +23,15 @@ export interface SmoothCursor {
   idle: Float32Array;
   /** Instantaneous horizontal velocity (px/s) for tilt. */
   vx: Float32Array;
+  /** Pendulum swing angle in degrees (0 when wobble is off). */
+  swing: Float32Array;
   has: boolean;
 }
 
 export function smoothCursor(
-  raw: readonly CursorSample[], duration: number, style: Pick<CursorStyle, 'smoothing' | 'speed'>,
+  raw: readonly CursorSample[], duration: number, style: Pick<CursorStyle, 'smoothing' | 'speed'> & Partial<Pick<CursorStyle, 'wobble'>>,
+  /** Video height in px: accelerations are normalised to 1080p so the swing looks the same at any resolution. */
+  refHeight = 1080,
 ): SmoothCursor {
   const rate = CURSOR_RATE;
   const n = Math.max(2, Math.ceil(Math.max(0, duration) * rate) + 1);
@@ -35,7 +39,8 @@ export function smoothCursor(
   const y = new Float32Array(n);
   const idle = new Float32Array(n);
   const vx = new Float32Array(n);
-  if (!raw.length) return { rate, x, y, idle, vx, has: false };
+  const swing = new Float32Array(n);
+  if (!raw.length) return { rate, x, y, idle, vx, swing, has: false };
 
   // linear resample of the raw track
   const rx = new Float64Array(n);
@@ -71,7 +76,37 @@ export function smoothCursor(
     const moved = i > 0 && Math.hypot(rx[i] - rx[i - 1], ry[i] - ry[i - 1]) > 0.5;
     idle[i] = i === 0 || moved ? 0 : idle[i - 1] + dt;
   }
-  return { rate, x, y, idle, vx, has: true };
+  computeSwing(vx, rate, clamp(style.wobble ?? 0, 0, 1), 1080 / Math.max(1, refHeight), swing);
+  return { rate, x, y, idle, vx, swing, has: true };
+}
+
+/**
+ * Pendulum hung from the cursor tip: θ'' = -ω²θ - 2ζωθ' + g·aₓ. It lags when the
+ * cursor accelerates and swings past when it stops, then settles. Only the
+ * rotation changes, so the tip stays exactly where the mouse was (clicks keep
+ * landing on target). Fixed step + substeps → deterministic.
+ */
+export function computeSwing(vx: Float32Array, rate: number, wobble: number, pxScale: number, out: Float32Array): void {
+  out.fill(0);
+  if (wobble <= 0) return;
+  const w = 2 * Math.PI * 2.6;              // ~2.6 swings per second
+  const zeta = lerp(0.7, 0.14, wobble);     // more wobble = less damping = more back-and-forth
+  const gain = 0.0042 * wobble;             // rad per (px/s²) at 1080p, scaled by ω²
+  const maxRad = (28 * Math.PI) / 180;
+  const sub = 4;
+  const h = 1 / rate / sub;
+  let th = 0;
+  let om = 0;
+  for (let i = 1; i < vx.length; i++) {
+    const ax = ((vx[i] - vx[i - 1]) * rate) * pxScale;
+    const drive = clamp(gain * ax, -w * w * maxRad, w * w * maxRad);
+    for (let k = 0; k < sub; k++) {
+      om += (-w * w * th - 2 * zeta * w * om + drive) * h;
+      th += om * h;
+    }
+    th = clamp(th, -maxRad, maxRad);
+    out[i] = (th * 180) / Math.PI;
+  }
 }
 
 function catmull(p0: number, p1: number, p2: number, p3: number, t: number): number {
@@ -80,7 +115,7 @@ function catmull(p0: number, p1: number, p2: number, p3: number, t: number): num
   return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
 }
 
-export interface CursorFrame { x: number; y: number; idle: number; vx: number }
+export interface CursorFrame { x: number; y: number; idle: number; vx: number; swing: number }
 
 export function cursorAt(c: SmoothCursor, t: number, interp: CursorStyle['interpolation']): CursorFrame | null {
   if (!c.has) return null;
@@ -100,7 +135,7 @@ export function cursorAt(c: SmoothCursor, t: number, interp: CursorStyle['interp
     x = lerp(c.x[i], c.x[i2], k);
     y = lerp(c.y[i], c.y[i2], k);
   }
-  return { x, y, idle: c.idle[i], vx: lerp(c.vx[i], c.vx[i2], k) };
+  return { x, y, idle: c.idle[i], vx: lerp(c.vx[i], c.vx[i2], k), swing: lerp(c.swing[i], c.swing[i2], k) };
 }
 
 /** Is a mouse button held at time t? Returns press progress info for the press animation. */

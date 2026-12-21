@@ -32,6 +32,8 @@ export function defaultEditState(duration: number): EditState {
       tilt: 0,
       hideWhenIdle: 0,
       pressScale: 0.85,
+      motionBlur: 0,
+      wobble: 0,
       clickLeft: click('#7CF2C2'),
       clickRight: click('#FFB86B', 'waves'),
       clickMiddle: click('#9AA8FF', 'orb'),

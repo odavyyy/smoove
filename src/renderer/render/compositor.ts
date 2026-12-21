@@ -10,7 +10,7 @@
  */
 import type { CursorStyle, ClickStyle, ClickEvent, EditState } from '@shared/project';
 import { cameraAt } from '@core/camera/solver';
-import { cursorAt, pressAt } from '@core/cursor/smoothing';
+import { cursorAt, pressAt, type CursorFrame } from '@core/cursor/smoothing';
 import { framingAt } from '@core/webcam/framing';
 import { projectToStream } from '@core/time/clock';
 import { clamp, lerp } from '@core/math/easing';
@@ -135,6 +135,14 @@ export function drawCursorShape(c: Ctx, st: CursorStyle, s: number): void {
   const lw = Math.max(0.5, (st.outlineWidth / 30) * s);
   const fillStroke = () => { c.fillStyle = st.fill; c.fill(); if (st.outlineWidth > 0) { c.lineWidth = lw; c.strokeStyle = st.outline; c.stroke(); } };
   switch (st.shape) {
+    case 'macos': {
+      // Apple-inspired: classic proportions, every corner rounded; meant for dark fill + light outline
+      const u = s / 24;
+      roundedPolygon(c, [[0, 0], [0, 19.4], [4.7, 15.3], [7.6, 21.9], [10.9, 20.5], [8.1, 14.2], [14.1, 14.1]].map(([px, py]) => [px * u, py * u]), [0.7 * u, 1.5 * u, 1.1 * u, 1.3 * u, 1.3 * u, 1.1 * u, 1.5 * u]);
+      c.fillStyle = st.fill; c.fill();
+      if (st.outlineWidth > 0) { c.lineWidth = Math.max(0.8, (st.outlineWidth / 30) * s * 1.15); c.strokeStyle = st.outline; c.stroke(); }
+      return;
+    }
     case 'dot':
       c.beginPath(); c.arc(0, 0, s * 0.32, 0, Math.PI * 2); fillStroke(); return;
     case 'ring':
@@ -204,6 +212,56 @@ export function drawCursorShape(c: Ctx, st: CursorStyle, s: number): void {
       fillStroke();
     }
   }
+}
+
+/** Closed polygon with a per-vertex corner radius (arcTo between edges). */
+function roundedPolygon(c: Ctx, pts: number[][], radii: number[]): void {
+  const n = pts.length;
+  c.beginPath();
+  const mid = (a: number[], b: number[]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const start = mid(pts[n - 1], pts[0]);
+  c.moveTo(start[0], start[1]);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % n];
+    const m = mid(p, q);
+    c.arcTo(p[0], p[1], m[0], m[1], radii[i] ?? 0);
+  }
+  c.closePath();
+}
+
+/**
+ * Motion blur: fading copies of the cursor at earlier instants of the same
+ * smoothed path (up to 60 ms back). Pure function of t, so preview = export.
+ * The copies collapse under the cursor when it stops.
+ */
+function drawCursorTrail(c: Ctx, st: CursorStyle, scene: Scene, t: number, toCanvas: (x: number, y: number) => { x: number; y: number }, size: number, alpha: number, rot: (f: CursorFrame) => number): void {
+  const strength = clamp(st.motionBlur, 0, 1);
+  if (strength <= 0 || alpha <= 0.001) return;
+  const N = 8;
+  const shutter = 0.06 * strength;
+  const now = cursorAt(scene.cursor, t, st.interpolation);
+  const old = cursorAt(scene.cursor, Math.max(0, t - shutter), st.interpolation);
+  if (!now || !old) return;
+  const a0 = toCanvas(now.x, now.y);
+  const a1 = toCanvas(old.x, old.y);
+  if (Math.hypot(a0.x - a1.x, a0.y - a1.y) < size * 0.08) return; // not moving enough to smear
+  c.save();
+  for (let i = N; i >= 1; i--) {
+    const ti = t - (shutter * i) / N;
+    if (ti < 0) continue;
+    const f = cursorAt(scene.cursor, ti, st.interpolation);
+    if (!f) continue;
+    const p = toCanvas(f.x, f.y);
+    c.save();
+    c.globalAlpha = alpha * 0.42 * strength * (1 - i / (N + 1));
+    c.translate(p.x, p.y);
+    const r = rot(f);
+    if (r) c.rotate((r * Math.PI) / 180);
+    drawCursorShape(c, st, size);
+    c.restore();
+  }
+  c.restore();
 }
 
 function drawCursor(c: Ctx, st: CursorStyle, x: number, y: number, size: number, alpha: number, tiltDeg: number, press: number): void {
@@ -456,8 +514,9 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
       const size = cs.size * cardUnit * Math.pow(cam.zoom, 0.75);
       let alpha = 1;
       if (cs.hideWhenIdle > 0 && cur.idle > cs.hideWhenIdle) alpha = clamp(1 - (cur.idle - cs.hideWhenIdle) / 0.4, 0, 1);
-      const tilt = cs.tilt ? clamp((cur.vx / 1500) * cs.tilt, -cs.tilt, cs.tilt) : 0;
-      drawCursor(c, cs, p.x, p.y, size, alpha, tilt, pressAt(clicks, t));
+      const rot = (f: CursorFrame) => (cs.tilt ? clamp((f.vx / 1500) * cs.tilt, -cs.tilt, cs.tilt) : 0) + (f.swing || 0);
+      drawCursorTrail(c, cs, scene, t, toCanvas, size, alpha, rot);
+      drawCursor(c, cs, p.x, p.y, size, alpha, rot(cur), pressAt(clicks, t));
     }
   }
   c.restore();

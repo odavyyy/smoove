@@ -6,6 +6,7 @@
 import type { EditState } from '@shared/project';
 import type { ExportSettings } from '../export/encoders';
 import { deepMerge, type DeepPartial } from './manifest';
+import { CURSOR_STYLES } from '../cursor/styles';
 
 export interface RecordingSettings {
   fps: number;
@@ -30,6 +31,16 @@ export interface Preset {
 }
 
 export const BUILTIN_PRESETS: Preset[] = [
+  {
+    kind: 'smoove-preset', version: 1, id: 'builtin-apple', builtIn: true,
+    name: 'Fluido (estilo Apple)',
+    description: 'Cursor arredondado com rastro de movimento e balanço ao parar; zoom mais lento e suave.',
+    edit: {
+      cursor: { ...CURSOR_STYLES.find((x) => x.id === 'apple')!.look },
+      zoom: { motion: { inSpeed: 1.2, outSpeed: 0.9, smoothing: 0.65 } },
+      canvas: { radius: 18, shadow: { enabled: true, blur: 60, opacity: 0.45 } },
+    },
+  },
   {
     kind: 'smoove-preset', version: 1, id: 'builtin-demo', builtIn: true,
     name: 'Demonstração de software',

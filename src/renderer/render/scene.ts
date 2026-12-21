@@ -51,8 +51,8 @@ export function buildScene(project: LoadedProject, edit: EditState, width: numbe
   const cameraKey = JSON.stringify(edit.zoom);
   const camera = cache && cache.cameraKey === cameraKey ? cache.camera
     : solveCamera({ duration, width: sc.width, height: sc.height, cursor: project.cursor, clicks: project.clicks, settings: edit.zoom });
-  const cursorKey = `${edit.cursor.smoothing}|${edit.cursor.speed}`;
-  const cursor = cache && cache.cursorKey === cursorKey ? cache.cursor : smoothCursor(project.cursor, duration, edit.cursor);
+  const cursorKey = `${edit.cursor.smoothing}|${edit.cursor.speed}|${edit.cursor.wobble}`;
+  const cursor = cache && cache.cursorKey === cursorKey ? cache.cursor : smoothCursor(project.cursor, duration, edit.cursor, sc.height);
   const wc = project.manifest.recording.webcam;
   const bubbleAspect = edit.webcam.shape === 'circle' ? 1 : edit.webcam.aspect;
   const framingKey = JSON.stringify([edit.webcam.faceTracking, edit.webcam.voiceZoom, bubbleAspect, project.face.length, project.vad?.segments.length ?? 0]);

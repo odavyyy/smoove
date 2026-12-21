@@ -64,6 +64,14 @@ test('screenshots of every view', async () => {
   await page.click('.tabs [role=tab]:has-text("Cursor")');
   await page.waitForTimeout(400);
   await page.screenshot({ path: '.shots/2d-inspector-cursor.png' });
+  await page.selectOption('select[aria-label="Estilo pronto do cursor"]', 'apple');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: '.shots/2e-cursor-apple.png' });
+  await page.keyboard.press('Home');
+  await page.click('.transport .btn.primary.icon-only');
+  for (let i = 0; i < 6; i++) { await page.waitForTimeout(350); await page.locator('.stage-canvas').screenshot({ path: `.shots/cursor-apple-${i}.png` }); }
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Home');
   fs.writeFileSync('.shots/interactions.json', JSON.stringify({ t1, segs1, kf1, kf2, kf3 }));
   await page.waitForTimeout(800);
   await page.screenshot({ path: '.shots/2b-editor-edited.png' });
