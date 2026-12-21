@@ -119,7 +119,7 @@ Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`
 
 **Decidido:** interface em Electron e, quando necessário, núcleo nativo em Rust carregado via [napi-rs](https://napi.rs/), o mesmo modelo do Discord e do VS Code. O pipeline original do Mouse Studio (seek por quadro em `<video>`, `canvas.toBlob` JPEG, IPC, `-f mjpeg`) **não** foi portado.
 
-**Por que não Tauri agora:** o WebView2 limita o que este app usa no Chromium do Electron, ou seja captura de tela e áudio de loopback por `getDisplayMedia`, câmera, MediaPipe com GPU e WebCodecs. Além disso, trocar de runtime reaproveitaria menos do código atual. Vale revisitar quando o núcleo de captura e de exportação for nativo e a interface só precisar desenhar.
+**Por que não Tauri agora:** o WebView2 também é Chromium (câmera, WebCodecs e MediaPipe funcionam nele), mas não tem Node. Hoje a janela oculta de render manda cada quadro direto ao FFmpeg pelo Node (≈940 MB/s em 1080p a 113 fps); sem isso, o compositor e a prévia teriam que ser reescritos em Rust. O áudio do sistema também depende do loopback do Electron. O que pesa já é nativo, então a troca reduziria tamanho e memória, mas não velocidade. Análise com números em [ELECTRON_VS_RUST.md](ELECTRON_VS_RUST.md).
 
 Como cada diretriz está no código hoje:
 
