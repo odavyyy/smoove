@@ -136,12 +136,17 @@ export function settingsView(ctx: AppCtx): View {
     return section('Predefinições',
       h('div.row', { style: 'margin-bottom:12px' },
         h('p.small.muted', { style: 'flex:1;margin:0' }, 'Estilos prontos de cursor, zoom, webcam, fundo e exportação. Aplicar não altera os cortes do vídeo.'),
-        ctx.store ? btn('Salvar projeto atual', { icon: 'plus', cls: 'sm', onclick: async () => {
-          const name = await promptDialog('Nome da predefinição', ctx.store!.project.manifest.name);
+        ctx.store ? btn('Salvar ajustes do projeto aberto', { icon: 'plus', cls: 'sm', onclick: async () => {
+          const name = await promptDialog('Salvar predefinição', ctx.store!.project.manifest.name, 'Salvar', 'Guarda fundo, cursor, cliques, zoom, webcam e áudio do projeto aberto para usar nas próximas gravações.');
           if (!name) return;
-          const { segments: _s, ...edit } = structuredClone(ctx.store!.edit);
-          edit.zoom.manual = [];
-          await window.smoove.presets.save({ kind: 'smoove-preset', version: 1, id: `user-${Date.now().toString(36)}`, name, description: 'Criada a partir de um projeto.', edit, export: s.export } as Preset);
+          try {
+            const { presetFromEdit, presetNamed } = await import('@core/project/presets');
+            const all = await window.smoove.presets.list();
+            const old = presetNamed(all, name);
+            if (old && !(await confirmDialog(`Substituir “${old.name}”?`, 'Já existe uma predefinição sua com esse nome. Ela será trocada pelos ajustes atuais.', 'Substituir'))) return;
+            await window.smoove.presets.save(presetFromEdit(ctx.store!.edit, name, all, s.export));
+            toast(`Predefinição “${name}” salva.`, 'ok');
+          } catch (e) { toast(errorText(e), 'error'); }
           void load();
         } }) : null,
         btn('Importar', { icon: 'fileUp', cls: 'sm', onclick: async () => { try { const p = await window.smoove.presets.importFile(); if (p) { toast(`“${p.name}” importada.`, 'ok'); void load(); } } catch (e) { toast(`Arquivo inválido: ${errorText(e)}`, 'error'); } } })),

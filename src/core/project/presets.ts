@@ -135,3 +135,32 @@ export function parsePreset(raw: unknown): Preset {
     recording: obj(r.recording) as Preset['recording'],
   };
 }
+
+/**
+ * A user preset from the project being edited: the whole look (canvas, cursor,
+ * clicks, zoom, webcam, audio, voice) without what belongs to this recording
+ * only (cuts and manual zoom keyframes). Saving with the name of an existing
+ * user preset replaces it (same id).
+ */
+export function presetFromEdit(edit: EditState, name: string, existing: readonly Preset[], exportSettings?: DeepPartial<ExportSettings>): Preset {
+  const clean = name.trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!clean) throw new PresetError('Dê um nome para a predefinição.');
+  const { segments: _segments, ...rest } = structuredClone(edit);
+  const look = rest as DeepPartial<EditState>;
+  if (look.zoom) delete (look.zoom as Record<string, unknown>).manual;
+  const same = presetNamed(existing, clean);
+  return {
+    kind: 'smoove-preset', version: 1,
+    id: same?.id ?? `user-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: clean,
+    description: 'Salva no editor: fundo, cursor, cliques, zoom, webcam e áudio.',
+    edit: look,
+    ...(exportSettings ? { export: exportSettings } : {}),
+  };
+}
+
+/** The user preset with this name (case-insensitive), if any: saving would replace it. */
+export function presetNamed(existing: readonly Preset[], name: string): Preset | undefined {
+  const n = name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  return existing.find((p) => !p.builtIn && p.name.toLocaleLowerCase('pt-BR') === n);
+}

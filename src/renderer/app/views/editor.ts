@@ -1,4 +1,5 @@
-import { h, btn, icon, toast, errorText, fmtTime } from '../ui';
+import { h, btn, icon, toast, errorText, fmtTime, promptDialog, confirmDialog } from '../ui';
+import { applyPresetToEdit, presetFromEdit, presetNamed, type Preset } from '@core/project/presets';
 import type { AppCtx, View } from '../main';
 import { Player } from '../player';
 import { Timeline } from '../timeline';
@@ -117,7 +118,43 @@ export function editorView(ctx: AppCtx): View {
   // ---------------------------------------------------------------- inspector
   const tabsEl = h('div.tabs', { role: 'tablist' });
   const inspBody = h('div.inspector-body');
-  const inspector = h('aside.inspector', tabsEl, inspBody);
+
+  // presets: apply one to this project, or save the current look under a name
+  let presetList: Preset[] = [];
+  const presetSel = h('select', { 'aria-label': 'Aplicar predefinição', title: 'Aplica fundo, cursor, cliques, zoom, webcam e áudio de uma vez. Os cortes do vídeo não mudam. Dá para desfazer (Ctrl+Z).', onchange: () => {
+    const p = presetList.find((x) => x.id === presetSel.value);
+    presetSel.value = '';
+    if (!p) return;
+    store.update((e) => { Object.assign(e, applyPresetToEdit(e, p)); });
+    toast(`“${p.name}” aplicada. Ctrl+Z desfaz.`, 'ok');
+  } });
+  async function loadPresets(): Promise<void> {
+    presetList = await window.smoove.presets.list();
+    const opt = (p: Preset) => h('option', { value: p.id }, p.name);
+    const mine = presetList.filter((p) => !p.builtIn);
+    const groups: Node[] = [h('option', { value: '' }, 'Aplicar predefinição…')];
+    if (mine.length) groups.push(h('optgroup', { label: 'Minhas' }, ...mine.map(opt)));
+    groups.push(h('optgroup', { label: 'Incluídas' }, ...presetList.filter((p) => p.builtIn).map(opt)));
+    presetSel.replaceChildren(...groups);
+    presetSel.value = '';
+  }
+  async function savePreset(): Promise<void> {
+    const name = await promptDialog('Salvar predefinição', '', 'Salvar', 'Nome, por exemplo “Tutorial do canal”. Guarda fundo, cursor, cliques, zoom, webcam e áudio deste projeto para usar nas próximas gravações.');
+    if (!name) return;
+    try {
+      await loadPresets();
+      const old = presetNamed(presetList, name);
+      if (old && !(await confirmDialog(`Substituir “${old.name}”?`, 'Já existe uma predefinição sua com esse nome. Ela será trocada pelos ajustes atuais.', 'Substituir'))) return;
+      const settings = await window.smoove.settings.get() as { export?: Preset['export'] };
+      const p = presetFromEdit(store.edit, name, presetList, settings.export);
+      await window.smoove.presets.save(p);
+      await loadPresets();
+      toast(`Predefinição “${p.name}” salva. Ela aparece aqui, na tela de gravação e em Ajustes.`, 'ok');
+    } catch (e) { toast(errorText(e), 'error'); }
+  }
+  const presetBar = h('div.preset-bar', presetSel, btn('Salvar', { icon: 'plus', cls: 'sm', title: 'Salvar os ajustes atuais como predefinição', onclick: () => void savePreset() }));
+  void loadPresets();
+  const inspector = h('aside.inspector', presetBar, tabsEl, inspBody);
   const binding: Binding = {
     state: () => store.edit,
     set: (path, v, live = false) => store.update((e) => setPath(e, path, v), live),

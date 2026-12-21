@@ -1,5 +1,5 @@
 /** Visual check: opens every view on a synthetic project and saves screenshots to .shots/. */
-import { test, _electron as electron } from '@playwright/test';
+import { test, expect, _electron as electron } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -64,6 +64,26 @@ test('screenshots of every view', async () => {
   await page.click('.tabs [role=tab]:has-text("Cursor")');
   await page.waitForTimeout(400);
   await page.screenshot({ path: '.shots/2d-inspector-cursor.png' });
+  // save the current look as a preset from the editor, then apply it back
+  await page.click('.preset-bar button:has-text("Salvar")');
+  await page.fill('dialog input', 'Meu estilo e2e');
+  await page.screenshot({ path: '.shots/2f-save-preset.png' });
+  await page.click('dialog button[type=submit]');
+  await expect(page.locator('.preset-bar select optgroup[label="Minhas"] option')).toHaveText(['Meu estilo e2e']);
+  const saved = await page.evaluate(() => (window as any).smoove.presets.list());
+  const mine = saved.find((p: any) => p.name === 'Meu estilo e2e');
+  expect(mine.edit.segments).toBeUndefined();
+  expect(mine.edit.cursor.size).toBeGreaterThan(0);
+  // same name again → asks to replace, keeps one preset
+  await page.click('.preset-bar button:has-text("Salvar")');
+  await page.fill('dialog input', 'meu ESTILO e2e');
+  await page.click('dialog button[type=submit]');
+  await page.click('dialog button:has-text("Substituir")');
+  await page.waitForTimeout(300);
+  const again = await page.evaluate(() => (window as any).smoove.presets.list());
+  expect(again.filter((p: any) => !p.builtIn)).toHaveLength(1);
+  expect(again.find((p: any) => !p.builtIn).name).toBe('meu ESTILO e2e'); // takes the name as typed
+  await page.selectOption('.preset-bar select', { label: 'meu ESTILO e2e' });
   await page.selectOption('select[aria-label="Estilo pronto do cursor"]', 'apple');
   await page.waitForTimeout(400);
   await page.screenshot({ path: '.shots/2e-cursor-apple.png' });

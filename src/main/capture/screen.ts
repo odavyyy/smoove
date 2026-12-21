@@ -83,6 +83,13 @@ export function buildCaptureArgs(t: CaptureTarget, o: Pick<CaptureOptions, 'fps'
   return args;
 }
 
+const RECONNECT_MS = 15_000;
+
+/** Errors after which Desktop Duplication can be reopened (the screen comes back). */
+export function isRecoverableCaptureLoss(stderr: string): boolean {
+  return /887a0026|DXGI_ERROR_ACCESS_LOST|887a0027|DXGI_ERROR_WAIT_TIMEOUT.*lost|887a0005|DXGI_ERROR_DEVICE_REMOVED|887a0007|DXGI_ERROR_DEVICE_RESET|80070005.*Duplicat/i.test(stderr);
+}
+
 /**
  * Recorder: one FFmpeg process per active stretch. Segments are fragmented MP4
  * so a crash mid-recording still leaves a playable file (recovery).
@@ -97,6 +104,10 @@ export class ScreenRecorder implements CaptureBackend {
   readonly segments: SegmentInfo[] = [];
   private stderr = '';
   onFatal: ((msg: string) => void) | null = null;
+  /** Called when the capture was lost and is being reopened (true) or is back (false). */
+  onReconnect: ((reconnecting: boolean) => void) | null = null;
+  private reconnecting = false;
+  private stopped = false;
 
   constructor(private target: CaptureTarget, private opts: CaptureOptions) {}
 
@@ -112,6 +123,7 @@ export class ScreenRecorder implements CaptureBackend {
 
   /** Start a segment, trying backend/encoder combinations until one keeps running. */
   async startSegment(): Promise<void> {
+    if (!this.reconnecting) this.stopped = false;
     const file = path.join(this.opts.dir, `seg-${String(this.segments.length).padStart(3, '0')}.mp4`);
     const candidates = this.plan ? [this.plan] : this.plans();
     let lastErr = '';
@@ -163,7 +175,9 @@ export class ScreenRecorder implements CaptureBackend {
           log.error('capture process exited unexpectedly', { code, err: ffmpegErrorSummary(this.stderr) });
           this.proc = null;
           this.finishSegment(proc);
-          this.onFatal?.(ffmpegErrorSummary(this.stderr) || `A captura parou (código ${code}).`);
+          const err = ffmpegErrorSummary(this.stderr) || `A captura parou (código ${code}).`;
+          if (isRecoverableCaptureLoss(this.stderr)) void this.reconnect(err);
+          else this.onFatal?.(err);
         }
       });
       this.proc = proc;
@@ -188,10 +202,41 @@ export class ScreenRecorder implements CaptureBackend {
     this.pendingFile = '';
   }
 
-  get recording(): boolean { return this.proc !== null; }
+  /**
+   * Windows took the screen away from Desktop Duplication (DXGI_ERROR_ACCESS_LOST:
+   * UAC/lock screen, exclusive fullscreen, resolution/HDR change, Parsec, driver
+   * reset). Reopen the capture in a new segment; the gap is handled like a short
+   * pause. Gives up after RECONNECT_MS and reports a clear message.
+   */
+  private async reconnect(err: string): Promise<void> {
+    if (this.reconnecting || this.stopped) return;
+    this.reconnecting = true;
+    this.onReconnect?.(true);
+    log.warn('capture access lost, reconnecting', { err });
+    const deadline = Date.now() + RECONNECT_MS;
+    let last = err;
+    try {
+      while (!this.stopped && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 700));
+        if (this.stopped) return;
+        try {
+          this.plan = null; // the screen may have changed: re-pick backend/encoder
+          await this.startSegment();
+          if (this.stopped) { this.reconnecting = false; await this.stopSegment(); return; }
+          log.info('capture reconnected', { segment: this.segments.length });
+          this.onReconnect?.(false);
+          return;
+        } catch (e) { last = (e as Error).message; }
+      }
+      if (!this.stopped) this.onFatal?.(`O Windows bloqueou a captura da tela e ela não voltou em ${RECONNECT_MS / 1000} s (tela protegida do Windows, jogo em tela cheia ou mudança de monitor/resolução). O que foi gravado até aqui está salvo. Detalhe: ${last}`);
+    } finally { this.reconnecting = false; }
+  }
+
+  get recording(): boolean { return this.proc !== null || this.reconnecting; }
 
   /** Gracefully stop the running segment ('q' on stdin), killing it after 4 s. */
   stopSegment(): Promise<void> {
+    if (this.reconnecting) this.stopped = true; // pause/stop while reopening: stop trying
     const proc = this.proc;
     if (!proc) return Promise.resolve();
     this.proc = null;
@@ -208,7 +253,8 @@ export class ScreenRecorder implements CaptureBackend {
     return { file: this.pendingFile, epochStart: Number.isFinite(this.segStartEst) ? this.segStartEst : this.spawnEpoch };
   }
 
-  kill(): void { try { this.proc?.kill('SIGKILL'); } catch { /* ignore */ } this.proc = null; }
+  kill(): void { this.stopped = true; this.killProc(); }
+  private killProc(): void { try { this.proc?.kill('SIGKILL'); } catch { /* ignore */ } this.proc = null; }
 
   /**
    * Join segments into one seekable MP4 (stream copy). Returns the real media

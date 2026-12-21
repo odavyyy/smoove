@@ -319,3 +319,7 @@ body.overlay { background: rgba(0, 0, 0, 0.35); cursor: crosshair; }
 .update-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .update-card { margin-top: 14px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg-sunk); }
 .update-notes { margin: 10px 0 0; max-height: 200px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 var(--font); color: var(--text-2); user-select: text; }
+
+/* presets in the editor */
+.preset-bar { display: flex; gap: 8px; padding: 10px 12px 0; }
+.preset-bar select { flex: 1; min-width: 0; height: 30px; }

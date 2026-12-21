@@ -87,13 +87,13 @@ export function confirmDialog(title: string, body: string, ok = 'Confirmar', dan
     d.showModal();
   });
 }
-export function promptDialog(title: string, value: string, ok = 'Salvar'): Promise<string | null> {
+export function promptDialog(title: string, value: string, ok = 'Salvar', help?: string): Promise<string | null> {
   return new Promise((resolve) => {
     const d = h('dialog');
-    const input = h('input', { type: 'text', value });
+    const input = h('input', { type: 'text', value, maxlength: 80, 'aria-label': title });
     const done = (v: string | null) => { d.close(); d.remove(); resolve(v); };
     const form = h('form', { onsubmit: (e: Event) => { e.preventDefault(); done(input.value.trim() || null); } },
-      h('div.dlg-body', h('h3', title), input),
+      h('div.dlg-body', h('h3', title), help ? h('p.small.muted', { style: 'margin:0 0 10px' }, help) : null, input),
       h('div.dlg-foot', btn('Cancelar', { cls: 'ghost', onclick: () => done(null) }), h('button.btn.primary', { type: 'submit' }, ok)));
     d.append(form);
     d.addEventListener('cancel', () => done(null));

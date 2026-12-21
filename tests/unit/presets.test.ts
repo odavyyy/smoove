@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BUILTIN_PRESETS, applyPresetToEdit, parsePreset, PresetError } from '@core/project/presets';
+import { BUILTIN_PRESETS, applyPresetToEdit, parsePreset, PresetError, presetFromEdit, presetNamed } from '@core/project/presets';
 import { normalizeManifest, deepMerge, ManifestError } from '@core/project/manifest';
 import { defaultEditState } from '@shared/defaults';
 
@@ -40,5 +40,37 @@ describe('manifest', () => {
   it('rejects newer schema and broken files', () => {
     expect(() => normalizeManifest({ schema: 99, recording: { screen: { file: 'a' } } })).toThrow(ManifestError);
     expect(() => normalizeManifest({ schema: 1 })).toThrow(/tela/);
+  });
+});
+
+describe('presetFromEdit (save from the editor)', () => {
+  it('keeps the look, drops cuts and manual zooms, round-trips through parsePreset', () => {
+    const e = defaultEditState(30);
+    e.cursor.size = 55;
+    e.canvas.background.colors[0] = '#123456';
+    e.zoom.manual.push({ id: 'k', t: 1, duration: 2, x: 0.5, y: 0.5, zoom: 2, easing: 'linear', transitionIn: 0.5, transitionOut: 0.5, followCursor: false });
+    const p = presetFromEdit(e, '  Meu   estilo ', []);
+    expect(p.name).toBe('Meu estilo');
+    expect(p.edit?.cursor?.size).toBe(55);
+    expect((p.edit as Record<string, unknown>).segments).toBeUndefined();
+    expect((p.edit?.zoom as Record<string, unknown>).manual).toBeUndefined();
+    // the project being edited is untouched
+    expect(e.zoom.manual).toHaveLength(1);
+    const back = parsePreset(JSON.parse(JSON.stringify(p)));
+    const applied = applyPresetToEdit(defaultEditState(10), back);
+    expect(applied.cursor.size).toBe(55);
+    expect(applied.canvas.background.colors[0]).toBe('#123456');
+    expect(applied.segments).toEqual(defaultEditState(10).segments);
+  });
+  it('same name (any case) replaces the user preset; built-ins are never replaced', () => {
+    const e = defaultEditState(5);
+    const mine = presetFromEdit(e, 'Tutorial', []);
+    const builtin = { ...mine, id: 'builtin-x', name: 'Tutorial', builtIn: true };
+    expect(presetNamed([builtin], 'tutorial')).toBeUndefined();
+    expect(presetFromEdit(e, 'Tutorial', [builtin]).id).not.toBe('builtin-x');
+    expect(presetFromEdit(e, 'TUTORIAL', [builtin, mine]).id).toBe(mine.id);
+  });
+  it('needs a name', () => {
+    expect(() => presetFromEdit(defaultEditState(5), '   ', [])).toThrow(/nome/);
   });
 });
