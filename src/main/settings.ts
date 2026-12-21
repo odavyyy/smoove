@@ -16,6 +16,8 @@ export interface AppSettings {
   export: ExportSettings;
   ui: { reduceMotion: boolean; showPerf: boolean };
   privacy: { analyzeFacesLocally: boolean };
+  /** autoCheck: look for a new version at startup and every 6 h (one GET to api.github.com). dismissed: version the user chose to skip the notice for. */
+  updates: { autoCheck: boolean; dismissed: string };
 }
 
 export function defaultSettings(): AppSettings {
@@ -34,6 +36,7 @@ export function defaultSettings(): AppSettings {
     },
     ui: { reduceMotion: false, showPerf: true },
     privacy: { analyzeFacesLocally: true },
+    updates: { autoCheck: true, dismissed: '' },
   };
 }
 

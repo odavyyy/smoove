@@ -306,3 +306,16 @@ body.overlay { background: rgba(0, 0, 0, 0.35); cursor: crosshair; }
 .inspector .field .hint { grid-column: 1 / -1; margin-top: 0; line-height: 1.4; color: var(--text-2); text-wrap: pretty; }
 .inspector .field .hint.option-desc { color: var(--text-2); }
 .inspector .field:has(> .slider) .hint { grid-row: auto; }
+
+/* updates */
+.main-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.main-col > .view { flex: 1; min-height: 0; }
+.update-bar { display: flex; align-items: center; gap: var(--s3); padding: 8px var(--s4); border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 9%, var(--bg)); font-size: 13px; color: var(--text); }
+.update-bar[hidden] { display: none; }
+.update-bar > svg.icon { color: var(--accent); flex: none; }
+.update-chip { -webkit-app-region: no-drag; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--raised); color: var(--text); font: 500 12px var(--font); cursor: pointer; }
+.update-chip[hidden] { display: none; }
+.update-chip:hover { border-color: var(--accent); }
+.update-chip .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.update-card { margin-top: 14px; padding: 14px 16px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg-sunk); }
+.update-notes { margin: 10px 0 0; max-height: 200px; overflow: auto; white-space: pre-wrap; font: 12.5px/1.5 var(--font); color: var(--text-2); user-select: text; }

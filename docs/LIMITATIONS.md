@@ -38,6 +38,14 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 - **GIF** é exportado sem áudio, por definição.
 - **ProRes** é codificado na CPU (`prores_ks`).
 
+## Atualizações
+
+- **Ainda não há versão publicada.** Hoje a busca responde "Ainda não há nenhuma versão publicada" (verificado contra o GitHub real).
+- **Testado com um servidor falso** em 127.0.0.1: verificar, aviso no app, baixar, conferir o SHA-256, recusar soma adulterada e redirecionamento para outro endereço.
+- **Não testado de ponta a ponta:** abrir o instalador NSIS baixado e a troca do portátil (salvar ao lado e reabrir). Isso só dá para testar com duas versões publicadas de verdade.
+- **Sem assinatura digital:** a única garantia é a soma SHA-256 publicada na mesma versão do GitHub. O Windows (SmartScreen) pode pedir confirmação.
+- A build de teste (Smoove Dev) e o código-fonte só avisam; não baixam nada.
+
 ## Integração contínua
 
 - Os workflows do GitHub Actions foram escritos mas **nunca rodaram**: o repositório ainda não foi publicado. O job de exportação de ponta a ponta está marcado como não bloqueante até ter histórico verde nos runners hospedados, que não têm NVENC.
@@ -46,7 +54,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 | Teste | Comando | O que cobre |
 |---|---|---|
-| Unitários (64) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor, VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio |
+| Unitários (87) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
 | Teste real de encoders | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído |
 | Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
 | Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |
@@ -54,6 +62,8 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 | Travamento | `npx playwright test recovery` | mata o processo principal no meio da gravação, verifica que o FFmpeg parou e recupera o projeto |
 | Interface | `npx playwright test shots` | todas as telas, reprodução, divisão, zoom manual, desfazer/refazer, análises, exportação pela interface |
 | App empacotado | `SMOOVE_EXE=… npx playwright test packaged` | FFmpeg incluído, modelos, hook do mouse e exportação com desfoque de fundo no build do electron-builder |
+| Atualizações | `npx playwright test update` | servidor falso do GitHub: sem versão, atualizado, aviso no app, download conferido por SHA-256, soma adulterada e redirecionamento recusados |
+| Cursor exportado | `npx playwright test export-cursor` | estilo Fluido no vídeo exportado: rastro de movimento e ângulo do balanço medido nos quadros (−12° ao parar, volta +3°, acomoda) |
 | Diagnóstico | `npx playwright test diagnostics` | relatório de encoders gerado de verdade, conteúdo e anonimização |
 | Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |
 

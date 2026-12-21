@@ -238,14 +238,17 @@ function roundedPolygon(c: Ctx, pts: number[][], radii: number[]): void {
 function drawCursorTrail(c: Ctx, st: CursorStyle, scene: Scene, t: number, toCanvas: (x: number, y: number) => { x: number; y: number }, size: number, alpha: number, rot: (f: CursorFrame) => number): void {
   const strength = clamp(st.motionBlur, 0, 1);
   if (strength <= 0 || alpha <= 0.001) return;
-  const N = 8;
   const shutter = 0.06 * strength;
   const now = cursorAt(scene.cursor, t, st.interpolation);
   const old = cursorAt(scene.cursor, Math.max(0, t - shutter), st.interpolation);
   if (!now || !old) return;
   const a0 = toCanvas(now.x, now.y);
   const a1 = toCanvas(old.x, old.y);
-  if (Math.hypot(a0.x - a1.x, a0.y - a1.y) < size * 0.08) return; // not moving enough to smear
+  const travel = Math.hypot(a0.x - a1.x, a0.y - a1.y);
+  if (travel < size * 0.08) return; // not moving enough to smear
+  // enough copies that they overlap into a smear (one every ~5% of the cursor size)
+  const N = Math.round(clamp(travel / (size * 0.05), 6, 24));
+  const per = 0.42 * strength * Math.min(1, 8 / N);
   c.save();
   for (let i = N; i >= 1; i--) {
     const ti = t - (shutter * i) / N;
@@ -254,7 +257,7 @@ function drawCursorTrail(c: Ctx, st: CursorStyle, scene: Scene, t: number, toCan
     if (!f) continue;
     const p = toCanvas(f.x, f.y);
     c.save();
-    c.globalAlpha = alpha * 0.42 * strength * (1 - i / (N + 1));
+    c.globalAlpha = alpha * per * (1 - i / (N + 1));
     c.translate(p.x, p.y);
     const r = rot(f);
     if (r) c.rotate((r * Math.PI) / 180);

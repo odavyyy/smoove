@@ -20,6 +20,8 @@ import { resolveTarget, physicalDisplays, prewarmCapture, invalidateCaptureCache
 import { hookAvailable } from './capture/input';
 import { nowEpoch } from './capture/clock';
 import { startExport, cancelExport, registerExportIpc, exportTmpDir, exportActive } from './export/manager';
+import { Updater } from './updater';
+import { RELEASES_PAGE } from '@core/update/release';
 
 registerSchemePrivileges();
 app.setAppUserModelId(BRANDING.appId);
@@ -203,6 +205,18 @@ function userPresets(): Preset[] {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// updates: automatic check at startup (+10 s) and every 6 h, only in packaged
+// builds, never in e2e runs, and only while the setting is on. Never downloads by itself.
+let updater: Updater | null = null;
+const UPDATE_EVERY_MS = 6 * 3600_000;
+function scheduleUpdateChecks(): void {
+  const auto = () => app.isPackaged && process.env.SMOOVE_E2E !== '1' && getSettings().updates.autoCheck;
+  const tick = () => { if (auto() && updater && !rec && !exportActive()) void updater.check(); };
+  setTimeout(tick, 10_000);
+  setInterval(tick, UPDATE_EVERY_MS).unref();
+}
+
 function registerIpc(): void {
   registerExportIpc();
 
@@ -245,6 +259,14 @@ function registerIpc(): void {
     const dir = path.join(app.getPath('userData'), 'diagnostics');
     if (file && path.dirname(path.resolve(file)) === dir && fs.existsSync(file)) shell.showItemInFolder(file); else { fs.mkdirSync(dir, { recursive: true }); return shell.openPath(dir); }
   });
+
+  // ---- updates
+  handle('update:get', () => updater?.state ?? null);
+  handle('update:check', () => updater?.check() ?? null);
+  handle('update:download', () => updater?.download() ?? null);
+  handle('update:cancel', () => { updater?.cancel(); });
+  handle('update:install', () => updater?.install() ?? null);
+  handle('update:openPage', () => shell.openExternal(RELEASES_PAGE));
 
   handle('probe:get', async (e, force: boolean) => getProbe(!!force, (d, t) => e.sender.send('probe:progress', { done: d, total: t })));
 
@@ -473,8 +495,14 @@ app.whenReady().then(() => {
     cb({ cancel: !local });
   });
 
+  updater = new Updater(app.getPath('userData'), isDevBuild(), {
+    window: () => mainWin,
+    busy: () => (rec ? 'Pare a gravação antes de atualizar.' : exportActive() ? 'Espere a exportação terminar antes de atualizar.' : diagRunning ? 'Espere o diagnóstico terminar antes de atualizar.' : null),
+  });
+  updater.on('state', (st) => mainWin?.webContents.send('update:state', st));
   registerIpc();
   createMainWindow();
+  scheduleUpdateChecks();
   registerHotkeys();
   // warm the encoder probe in the background (cached per FFmpeg + driver)
   getProbe().then((p) => mainWin?.webContents.send('probe:ready', p)).catch((e) => log.warn('initial probe failed', (e as Error).message));

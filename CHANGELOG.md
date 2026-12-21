@@ -10,10 +10,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 - Modo de log detalhado (`SMOOVE_VERBOSE=1`): todos os comandos e mensagens do FFmpeg.
 - `CaptureBackend`: a gravação não depende mais da implementação da captura, preparando o módulo nativo (Windows Graphics Capture).
 - **Cursor "Fluido (estilo Apple)":** seta com todos os cantos arredondados, rastro de movimento (motion blur) e balanço de pêndulo ao parar. Vem como estilo pronto do cursor e como preset; cada efeito também tem seu próprio controle. A ponta do cursor não se mexe com o balanço, então os cliques continuam no lugar certo. Prévia e exportação desenham igual.
+- **Atualizações (Ajustes → Atualizações):** verificar agora, ver as novidades, baixar e instalar a versão nova. O arquivo é conferido com a soma SHA-256 publicada na mesma versão antes de ser usado. Instalado: abre o instalador; portátil: salva a versão nova ao lado e reabre; .zip: salva o pacote novo.
+- **Aviso de versão nova no app:** faixa no topo com Atualizar / Ver novidades / Depois e um indicador na barra de título. A busca roda ao abrir e a cada 6 horas e pode ser desligada.
 - Estilos prontos do cursor: Clássico, Fluido (estilo Apple), Minimalista e Destaque.
 - Release: `.zip`, código-fonte e `SHA256SUMS.txt` junto com o instalador e o portátil; notas em `docs/releases/`.
 
 ### Alterado
+- Privacidade: o app continua bloqueando toda conexão de rede, com uma exceção: a busca por atualizações no GitHub, que usa uma sessão de rede própria e só alcança o GitHub por HTTPS.
 - Todas as opções do editor e da exportação agora explicam o que fazem: cada seção tem uma introdução, cada controle uma dica, e listas e botões de escolha descrevem a opção selecionada (ex.: Bordas Travar/Elástica/Livre, Tempo para ativar, controle de taxa, intervalo de keyframes).
 - Encoders AMD e Intel aparecem como "não testado em hardware AMD/Intel" na exportação e nos Ajustes.
 - Nomes dos arquivos: `Smoove-Setup-x.y.z.exe`, `Smoove-x.y.z-portatil.exe`, `Smoove-x.y.z-win-x64.zip`.

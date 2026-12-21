@@ -43,7 +43,9 @@ src/core/       TypeScript puro, sem DOM nem Node, testado com Vitest
   export/       encoders.ts (catálogo + argumentos), job.ts (linha de comando da exportação)
   project/      manifest.ts (validação/mescla), presets.ts
   capture/      tracks.ts (eventos brutos → trilhas de cursor e cliques)
-src/main/       index.ts (janelas, IPC, atalhos, permissões, bloqueio de rede), settings.ts, protocol.ts, logger.ts
+src/main/       index.ts (janelas, IPC, atalhos, permissões, bloqueio de rede), settings.ts, protocol.ts, logger.ts,
+                updater.ts (busca/baixa/confere atualizações numa sessão de rede própria, só GitHub por HTTPS)
+src/core/update release.ts (regras puras: versão, arquivo certo para cada tipo de instalação, SHA256SUMS)
   ffmpeg/       path.ts, probe.ts, run.ts
   capture/      screen.ts (FFmpeg + watchdog), input.ts (uiohook), targets.ts (telas/janelas/regiões), session.ts (sessão, lock, recuperação), clock.ts
   project/      store.ts

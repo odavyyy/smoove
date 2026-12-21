@@ -95,6 +95,7 @@ Get-FileHash .\Smoove-0.1.0-win-x64.zip -Algorithm SHA256
 ## Privacidade
 
 - Sem conta, sem upload, sem telemetria. O app bloqueia qualquer conexão de rede, inclusive a telemetria que a biblioteca do MediaPipe tenta enviar.
+- **Única exceção: atualizações.** Ao abrir e a cada 6 horas, o Smoove consulta a última versão em `api.github.com/repos/odavyyy/smoove/releases/latest`. Vai só o pedido, com `Smoove/<versão>` como identificação; nenhum dado seu. O download só acontece quando você clica. Desligue em **Ajustes → Atualizações → Avisar quando houver versão nova**.
 - Câmera e microfone só são abertos quando você escolhe um dispositivo.
 - Gravações, análises de voz e de rosto e os logs ficam no seu computador.
 

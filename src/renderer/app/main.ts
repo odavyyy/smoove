@@ -6,7 +6,8 @@ import { homeView } from './views/home';
 import { recordView } from './views/record';
 import { editorView } from './views/editor';
 import { exportView } from './views/export';
-import { settingsView } from './views/settings';
+import { settingsView, openUpdates } from './views/settings';
+import { updateNotice } from './update';
 
 export type Route = 'home' | 'record' | 'editor' | 'export' | 'settings';
 
@@ -44,7 +45,15 @@ for (const [r, ic, label] of NAV) {
   rail.append(b);
 }
 const viewHost = h('main.view');
-root.append(h('div.app', titlebar, rail, viewHost));
+let dismissedUpdate = '';
+void window.smoove.settings.get().then((st: { updates?: { dismissed?: string } }) => { dismissedUpdate = st.updates?.dismissed ?? ''; }).catch(() => { /* default */ });
+const notice = updateNotice({
+  dismissed: () => dismissedUpdate,
+  dismiss: (v) => { dismissedUpdate = v; void window.smoove.settings.update({ updates: { dismissed: v } }); },
+  open: () => { if (!ctx.busy) openUpdates(ctx); },
+});
+titlebar.append(notice.chip);
+root.append(h('div.app', titlebar, rail, h('div.main-col', notice.bar, viewHost)));
 
 let current: View | null = null;
 let route: Route = 'home';

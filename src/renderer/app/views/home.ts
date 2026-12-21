@@ -7,7 +7,7 @@ export function homeView(ctx: AppCtx): View {
   const list = h('div');
   const el = h('div.page',
     h('div.home-hero',
-      h('div', h('h1', 'Projetos'), h('p.lede', 'Grave a tela com cursor, cliques, webcam e áudio. Tudo fica nesta máquina; nada é enviado para a internet.')),
+      h('div', h('h1', 'Projetos'), h('p.lede', 'Grave a tela com cursor, cliques, webcam e áudio. Tudo fica nesta máquina: nenhuma gravação ou análise sai dela.')),
       h('div.row', btn('Abrir pasta', { icon: 'folder', cls: 'ghost', onclick: () => void window.smoove.projects.openFolder() }), btn('Nova gravação', { icon: 'record', cls: 'record lg', onclick: () => ctx.go('record') }))),
     list);
 

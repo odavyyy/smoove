@@ -3,7 +3,7 @@ import {
   createElement, Home, Circle, Film, Upload, Settings, Play, Pause, SkipBack, SkipForward, Undo2, Redo2, Scissors, Trash2,
   ZoomIn, ZoomOut, MousePointer2, Camera, Mic, Volume2, Sparkles, Image, Monitor, AppWindow, SquareDashed, Plus, Folder,
   AlertTriangle, CheckCircle2, X, ChevronDown, ChevronLeft, ChevronRight, Gauge, Music, RefreshCw, FileDown, FileUp, Copy,
-  ExternalLink, Square, Keyboard, Cpu, Crosshair, Info, Pencil, Lock, Speaker, type IconNode,
+  ExternalLink, Square, Keyboard, Cpu, Crosshair, Info, Pencil, Lock, Speaker, Download, type IconNode,
 } from 'lucide';
 
 const ICONS: Record<string, IconNode> = {
@@ -12,7 +12,7 @@ const ICONS: Record<string, IconNode> = {
   mic: Mic, volume: Volume2, effects: Sparkles, canvas: Image, monitor: Monitor, window: AppWindow, region: SquareDashed, plus: Plus,
   folder: Folder, warn: AlertTriangle, ok: CheckCircle2, close: X, down: ChevronDown, left: ChevronLeft, right: ChevronRight,
   speed: Gauge, music: Music, refresh: RefreshCw, fileDown: FileDown, fileUp: FileUp, copy: Copy, external: ExternalLink, stop: Square,
-  keyboard: Keyboard, cpu: Cpu, crosshair: Crosshair, info: Info, edit: Pencil, lock: Lock, speaker: Speaker,
+  keyboard: Keyboard, cpu: Cpu, crosshair: Crosshair, info: Info, edit: Pencil, lock: Lock, speaker: Speaker, download: Download,
 };
 
 export function icon(name: keyof typeof ICONS | string): SVGElement {

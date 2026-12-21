@@ -3,6 +3,7 @@ import type { EditState, LoadedProject, ProjectManifest, StreamInterval } from '
 import type { ExportProgress } from '@shared/ipc';
 import type { ExportSettings } from '@core/export/encoders';
 import type { Preset } from '@core/project/presets';
+import type { UpdateState } from '@core/update/release';
 
 type Off = () => void;
 function on<T>(channel: string, cb: (v: T) => void): Off {
@@ -26,6 +27,15 @@ const api = {
   settings: {
     get: () => inv<Record<string, unknown>>('settings:get'),
     update: (patch: unknown) => inv<{ settings: Record<string, unknown>; hotkeyFailures: string[] }>('settings:update', patch),
+  },
+  update: {
+    get: () => inv<UpdateState | null>('update:get'),
+    check: () => inv<UpdateState | null>('update:check'),
+    download: () => inv<UpdateState | null>('update:download'),
+    cancel: () => inv('update:cancel'),
+    install: () => inv<UpdateState | null>('update:install'),
+    openPage: () => inv('update:openPage'),
+    onState: (cb: (s: UpdateState) => void) => on('update:state', cb),
   },
   diag: {
     run: () => inv<{ file: string }>('diag:run'),

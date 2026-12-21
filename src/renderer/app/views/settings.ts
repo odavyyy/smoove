@@ -2,6 +2,11 @@ import { h, btn, icon, toast, errorText, promptDialog, confirmDialog } from '../
 import type { AppCtx, View } from '../main';
 import { BRANDING } from '@shared/branding';
 import type { Preset } from '@core/project/presets';
+import { updatePanel } from '../update';
+
+let focusUpdates = false;
+/** Opens Ajustes scrolled to Atualizações (used by the in-app update notice). */
+export function openUpdates(ctx: AppCtx): void { focusUpdates = true; ctx.go('settings'); }
 
 interface EncRow { id: string; codec: string; label: string; vendor: string; hardware: boolean; compiled: boolean; works: boolean; tenBit: boolean; ms: number; reason?: string }
 
@@ -170,10 +175,20 @@ export function settingsView(ctx: AppCtx): View {
       h('div.row.wrap', { style: 'margin:12px 0' }, runBtn, openBtn), status);
   }
 
+  let disposeUpdates: (() => void) | null = null;
+  function updates(): HTMLElement {
+    disposeUpdates?.();
+    const p = updatePanel({ autoCheck: s.updates?.autoCheck !== false, onAutoCheck: (v) => void update({ updates: { autoCheck: v } }) });
+    disposeUpdates = p.dispose;
+    const sec = section('Atualizações', p.el);
+    sec.id = 'updates';
+    return sec;
+  }
+
   function privacy(): HTMLElement {
     const t = h('input', { type: 'checkbox', checked: s.privacy.analyzeFacesLocally, onchange: () => void update({ privacy: { analyzeFacesLocally: t.checked } }) });
     return section('Privacidade',
-      h('p.small.muted', 'O Smoove não envia nada para a internet: sem conta, sem telemetria, sem upload. Gravações, análises de voz e de rosto ficam nesta máquina. Câmera e microfone só são abertos quando você escolhe um dispositivo.'),
+      h('p.small.muted', 'Sem conta, sem telemetria, sem upload. Gravações e análises de voz e de rosto ficam nesta máquina, e o app bloqueia qualquer conexão de rede, inclusive a telemetria de bibliotecas. A única exceção é a busca por atualizações no GitHub (veja Atualizações), que você pode desligar. Câmera e microfone só são abertos quando você escolhe um dispositivo.'),
       h('div.field', h('div.label', 'Analisar o rosto após gravar'), h('label.switch', t, h('span'))));
   }
 
@@ -188,12 +203,13 @@ export function settingsView(ctx: AppCtx): View {
   }
 
   function refresh(): void {
-    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), hotkeys(), encoders(), diagnostic(), presets(), privacy(), about());
+    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), updates(), hotkeys(), encoders(), diagnostic(), presets(), privacy(), about());
+    if (focusUpdates) { focusUpdates = false; requestAnimationFrame(() => el.querySelector('#updates')?.scrollIntoView({ block: 'start' })); }
   }
 
   void (async () => {
     [s, info] = await Promise.all([window.smoove.settings.get(), window.smoove.app.info()]);
     refresh();
   })();
-  return { el };
+  return { el, dispose: () => disposeUpdates?.() };
 }
