@@ -17,6 +17,7 @@
  */
 import type { CaptureTarget, SegmentInfo } from './screen';
 import { ScreenRecorder } from './screen';
+import { CursorOnlyBackend } from './cursoronly';
 
 export type CaptureBackendId = 'ddagrab' | 'gdigrab' | 'wgc';
 
@@ -43,9 +44,12 @@ export interface CaptureBackendOptions {
   backend: 'auto' | CaptureBackendId;
   encoders: string[];
   dir: string;
+  /** Record only the mouse (no screen frames). */
+  cursorOnly?: boolean;
 }
 
 export function createCaptureBackend(target: CaptureTarget, opts: CaptureBackendOptions): CaptureBackend {
+  if (opts.cursorOnly) return new CursorOnlyBackend(target, opts);
   if (opts.backend === 'wgc') {
     // Not built yet: refuse clearly instead of silently using something else.
     throw new Error('A captura nativa (Windows Graphics Capture) ainda não foi implementada. Use "Automático" em Ajustes → Backend de captura.');

@@ -30,7 +30,8 @@ export interface ScreenStream extends CapturedStream {
   height: number;
   fps: number;
   duration: number;
-  backend: 'ddagrab' | 'gdigrab' | 'imported';
+  /** 'cursor-only': nothing was captured from the screen; the video is a flat placeholder. */
+  backend: 'ddagrab' | 'gdigrab' | 'imported' | 'cursor-only';
   encoder: string;
   /** Capture rect in physical screen pixels (virtual desktop space). */
   region: { x: number; y: number; w: number; h: number };

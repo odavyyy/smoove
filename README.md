@@ -35,6 +35,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 
 - **Gravação**
   - Tela inteira, janela ou região, com 24, 30 ou 60 fps e escala de resolução.
+  - **Só o mouse:** grava só o movimento e os cliques, sem capturar a tela (bem mais leve). Exporta o cursor com fundo transparente para colocar por cima de uma gravação do OBS ou de outro programa.
   - Pausar e continuar, contagem regressiva, atalhos globais configuráveis e uma barra flutuante que não aparece no vídeo.
   - Webcam, microfone e áudio do sistema gravados junto e sincronizados pelo relógio do app, com ajuste fino manual.
   - Com placa NVIDIA, a imagem vai direto da GPU para o encoder (Desktop Duplication → NVENC), sem passar pela CPU. Nas outras placas, o app usa o encoder que passar no teste ou a CPU.
@@ -56,6 +57,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
   - Trilha de música com volume, fades e repetição.
 - **Exportação**
   - H.264, HEVC, AV1, VP9, ProRes ou GIF, com modos de qualidade, painel avançado, metadados e trecho.
+  - **Só o cursor, com fundo transparente:** ProRes 4444 (.mov) ou WebM VP9, no tamanho e na posição da tela gravada, sem zoom nem fundo.
   - Progresso com fps, tempo restante, CPU, memória e GPU.
   - Cada encoder de hardware (NVIDIA, AMD, Intel) é testado com uma codificação real antes de ser oferecido; se falhar, o app troca e explica por quê.
   - **Só o NVENC foi verificado numa placa real.** AMD e Intel aparecem marcados como "não testado".

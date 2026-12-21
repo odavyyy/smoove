@@ -190,6 +190,7 @@ export function editorView(ctx: AppCtx): View {
     tabsEl.replaceChildren(...TABS.map(([k, ic, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; renderInspector(); } }, icon(ic), label)));
     const scroll = inspBody.scrollTop;
     inspBody.replaceChildren();
+    if (store.project.manifest.recording.screen.backend === 'cursor-only' && (tab === 'cursor' || tab === 'clicks')) inspBody.append(notice('Gravação só do mouse: a tela não foi gravada (o fundo cinza é só referência). Ajuste o cursor e os cliques aqui; a exportação sai com fundo transparente, no tamanho da tela.'));
     const sections = { canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: ZOOM, webcam: WEBCAM, audio: AUDIO }[tab];
     if (tab === 'canvas') {
       const bg = store.edit.canvas.background;

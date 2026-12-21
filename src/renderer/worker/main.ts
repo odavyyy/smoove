@@ -7,7 +7,7 @@
 import type { ExportJob, ExportProgress } from '@shared/ipc';
 import type { WorkerApi } from '../../preload/worker';
 import { buildScene } from '../render/scene';
-import { renderFrame, webcamTimeFor, registerCursorImage } from '../render/compositor';
+import { renderFrame, renderCursorLayer, webcamTimeFor, registerCursorImage } from '../render/compositor';
 import { Mp4FrameSource } from '../media/mp4source';
 import { outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
 import { buildAudioGraph, speechToOutput, type MixStream } from '@core/audio/mixgraph';
@@ -54,11 +54,13 @@ async function run(job: ExportJob): Promise<void> {
   if (!enc) throw new Error(`Encoder desconhecido: ${job.encoderId}`);
 
   // ---------- sources ---------------------------------------------------
+  // transparent export draws only the cursor: no screen video to decode
+  const alpha = !!s.transparent;
   const screen = fileSource(job.media.screen);
-  await screen.init();
+  if (!alpha) await screen.init();
   let webcam: Mp4FrameSource | null = null;
-  if (job.media.webcam && job.edit.webcam.enabled) { webcam = fileSource(job.media.webcam); await webcam.init(); }
-  base.decoderHw = screen.hardware === 'yes' ? 'WebCodecs (hardware)' : 'WebCodecs (software)';
+  if (!alpha && job.media.webcam && job.edit.webcam.enabled) { webcam = fileSource(job.media.webcam); await webcam.init(); }
+  base.decoderHw = alpha ? 'nenhuma (só o cursor)' : screen.hardware === 'yes' ? 'WebCodecs (hardware)' : 'WebCodecs (software)';
   let masker: MaskMaker | null = null;
   if (webcam && job.edit.webcam.background.mode !== 'none' && job.assets.available) {
     try { masker = new MaskMaker((await createSegmenter(job.assets)).segmenter); } catch (e) { api.send('log', `segmenter unavailable: ${(e as Error).message}`); }
@@ -88,7 +90,7 @@ async function run(job: ExportJob): Promise<void> {
   }
   let clicks: { inputIndex: number; volume: number } | undefined;
   let clickWav: string | null = null;
-  if (job.edit.cursor.sound.enabled && job.project.clicks.length && s.container !== 'gif') {
+  if (!alpha && job.edit.cursor.sound.enabled && job.project.clicks.length && s.container !== 'gif') {
     const events = job.project.clicks.flatMap((c) => sourceToOutputs(subSegs, c.t).map((t) => ({ t, button: c.button })));
     const buf = await renderClickTrack(events, total, job.edit.cursor.sound.preset);
     if (buf) {
@@ -99,7 +101,7 @@ async function run(job: ExportJob): Promise<void> {
     }
   }
   const speechOut = job.project.vad ? speechToOutput(subSegs, job.project.vad.segments) : undefined;
-  const graph = s.container === 'gif' ? null : buildAudioGraph({ screen: rec.screen, segments: subSegs, streams, music, clicks, speechOut, sampleRate: s.audio.sampleRate });
+  const graph = s.container === 'gif' || alpha ? null : buildAudioGraph({ screen: rec.screen, segments: subSegs, streams, music, clicks, speechOut, sampleRate: s.audio.sampleRate });
 
   const args = buildExportArgs({ settings: s, encoder: enc, width: W, height: H, fps, duration: total, outPath: job.outPath, audioFiles: graph ? audioFiles : [], audioGraph: graph, appName: job.appName });
   api.send('log', `ffmpeg ${args.join(' ')}`);
@@ -111,7 +113,7 @@ async function run(job: ExportJob): Promise<void> {
   // ---------- render loop -------------------------------------------------
   const { scene } = buildScene(job.project, job.edit, W, H);
   const canvas = new OffscreenCanvas(W, H);
-  const ctx = canvas.getContext('2d', { alpha: false })!;
+  const ctx = canvas.getContext('2d', { alpha })!;
   let lastReport = 0;
   const renderStart = performance.now();
   // per-stage wall time (ms), reported with the final progress for benchmarks
@@ -125,7 +127,7 @@ async function run(job: ExportJob): Promise<void> {
       const map = outputToSource(segs, outT);
       const srcT = map.srcTime;
       tm = performance.now();
-      const frame = await screen.frameAt(srcT);
+      const frame = alpha ? null : await screen.frameAt(srcT);
       let camFrame: VideoFrame | null = null;
       let mask: OffscreenCanvas | null = null;
       if (webcam) {
@@ -134,7 +136,8 @@ async function run(job: ExportJob): Promise<void> {
         if (camFrame && masker) mask = masker.mask(camFrame, Math.round(srcT * 1000));
         lap('mask');
       } else lap('decode');
-      renderFrame(ctx, scene, srcT, {
+      if (alpha) renderCursorLayer(ctx, scene, srcT);
+      else renderFrame(ctx, scene, srcT, {
         screen: frame, screenW: screen.width, screenH: screen.height,
         webcam: camFrame, webcamW: camFrame?.displayWidth, webcamH: camFrame?.displayHeight,
         webcamMask: mask, images,

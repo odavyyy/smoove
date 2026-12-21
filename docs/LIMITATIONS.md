@@ -21,6 +21,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 - **Webcam e áudio começam cerca de 0,35 s depois da tela**, porque só são iniciados quando a captura de tela confirma o primeiro quadro. O alinhamento usa os relógios, então o resultado fica sincronizado, mas esse trecho inicial não tem webcam nem áudio.
 - **Início da gravação:** do clique até a captura começar, leva de 1 a 4 s (inicialização do NVENC e enumeração das saídas DXGI na primeira vez). A tela mostra "Preparando a captura…" enquanto isso.
 - **Recuperação após travamento:** a tela é recuperada até o último fragmento gravado (perde no máximo cerca de 1 s). Para webcam e áudio após uma queda, o início é presumido igual ao da tela, porque as marcas de pausa se perdem. Se houve pausas, eles podem ficar dessincronizados e precisam do ajuste manual em **Áudio → Sincronia**.
+- **Só o mouse:** a gravação guarda o movimento e os cliques; o vídeo da tela no projeto é só um fundo cinza de referência. **Se o app travar durante uma gravação só do mouse, ela não é recuperada** (a recuperação procura trechos de vídeo, que esse modo não grava).
 - **Prévia ao vivo** mostra a captura crua em baixa taxa (10 fps), **sem** os efeitos. Os efeitos aparecem no editor.
 
 ## Análise
@@ -37,6 +38,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 - **Desempenho da exportação:** na máquina de teste, 1080p roda a cerca de 3,8× o tempo real (ver [BENCHMARKS.md](BENCHMARKS.md)). O gargalo é a cópia de cada quadro da GPU para a CPU (`getImageData`), seguida da conversão RGBA → YUV na CPU pelo FFmpeg. Um caminho todo na GPU (WebCodecs `VideoEncoder`) não foi implementado.
 - **GIF** é exportado sem áudio, por definição.
 - **ProRes** é codificado na CPU (`prores_ks`).
+- **Cursor com fundo transparente:** o canal de transparência dos arquivos foi conferido com o FFmpeg (ProRes 4444 e WebM VP9). **Os arquivos não foram abertos no DaVinci Resolve, Premiere, After Effects nem no OBS.** No WebM, a transparência só aparece em programas que leem o canal alfa do VP9 (o próprio decodificador VP9 padrão do FFmpeg o ignora). Sai sem áudio e sem som de clique. O cursor fica do tamanho escolhido no editor, relativo a uma tela de 1080 linhas, então numa tela 4K ele sai proporcionalmente maior em pixels.
 
 ## Atualizações
 
@@ -54,7 +56,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 | Teste | Comando | O que cobre |
 |---|---|---|
-| Unitários (87) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
+| Unitários (98) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
 | Teste real de encoders | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído |
 | Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
 | Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |
@@ -64,6 +66,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 | App empacotado | `SMOOVE_EXE=… npx playwright test packaged` | FFmpeg incluído, modelos, hook do mouse e exportação com desfoque de fundo no build do electron-builder |
 | Atualizações | `npx playwright test update` | servidor falso do GitHub: sem versão, atualizado, aviso no app, download conferido por SHA-256, soma adulterada e redirecionamento recusados |
 | Cursor exportado | `npx playwright test export-cursor` | estilo Fluido no vídeo exportado: rastro de movimento e ângulo do balanço medido nos quadros (−12° ao parar, volta +3°, acomoda) |
+| Só o mouse | `npx playwright test mouse-only` | gravação real sem captura de tela (mouse e clique reais), exportação transparente em ProRes 4444 e WebM VP9 conferida pixel a pixel: fundo transparente e cursor onde o mouse parou |
 | Diagnóstico | `npx playwright test diagnostics` | relatório de encoders gerado de verdade, conteúdo e anonimização |
 | Atualizações no app empacotado | `SMOOVE_EXE=… npx playwright test packaged-update` | tipo de instalação detectado de verdade, busca automática sozinha após ~10 s, GitHub real (responde "sem versão publicada"); o portátil foi conferido à mão pelo log |
 | Desempenho | `npm run bench` | fps e custo por etapa, gravado em BENCHMARKS.md |

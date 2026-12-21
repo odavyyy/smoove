@@ -113,6 +113,25 @@ export interface ExportSettings {
   audio: { codec: AudioCodec; bitrateKbps: number; sampleRate: number; channels: 1 | 2 };
   metadata: { title: string; author: string; comment: string };
   gif: { fps: number; width: number; dither: 'sierra2_4a' | 'bayer' | 'floyd_steinberg' | 'none'; loop: boolean };
+  /**
+   * Only the cursor and click effects, on a transparent background, at the
+   * recorded screen's own size and position (no zoom, background or webcam),
+   * to lay over another recording (OBS…). ProRes 4444 (.mov) or VP9 (.webm).
+   */
+  transparent?: boolean;
+}
+
+export type TransparentFormat = 'prores' | 'vp9';
+
+/** The alpha-capable format for a transparent export (ProRes 4444 unless VP9 was chosen). */
+export function transparentFormat(s: Pick<ExportSettings, 'codec'>): { codec: TransparentFormat; container: Container; encoder: string } {
+  return s.codec === 'vp9' ? { codec: 'vp9', container: 'webm', encoder: 'libvpx-vp9' } : { codec: 'prores', container: 'mov', encoder: 'prores_ks' };
+}
+
+/** Encoder args for a transparent export (RGBA in, alpha kept). */
+export function alphaEncoderArgs(fmt: TransparentFormat, quality: number): string[] {
+  if (fmt === 'vp9') return ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuva420p', '-deadline', 'good', '-cpu-used', '3', '-row-mt', '1', '-crf', String(scale(quality, 48, 18)), '-b:v', '0'];
+  return ['-c:v', 'prores_ks', '-profile:v', '4', '-vendor', 'apl0', '-alpha_bits', '16', '-pix_fmt', 'yuva444p10le'];
 }
 
 /** Map abstract quality to an encoder's native scale (lower value = better). */

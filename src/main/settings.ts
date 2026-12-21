@@ -26,7 +26,7 @@ export function defaultSettings(): AppSettings {
     projectsRoot: '',
     exportFolder: '',
     hotkeys: { toggleRecord: 'CommandOrControl+Shift+R', togglePause: 'CommandOrControl+Shift+P', cancel: 'CommandOrControl+Shift+X' },
-    recording: { fps: 60, scale: 1, captureBackend: 'auto', includeSystemAudio: false, countdown: 3, livePreview: false, webcamId: '', micId: '', webcamQuality: '720p' },
+    recording: { fps: 60, scale: 1, captureBackend: 'auto', includeSystemAudio: false, countdown: 3, livePreview: false, cursorOnly: false, webcamId: '', micId: '', webcamQuality: '720p' },
     export: {
       container: 'mp4', codec: 'h264', encoder: 'auto', width: 1920, height: 1080, fps: 60,
       video: { rateControl: 'quality', quality: 74, bitrateKbps: 12000, speed: 'balanced', tenBit: false, gop: 0 },

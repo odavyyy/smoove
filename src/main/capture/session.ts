@@ -31,6 +31,8 @@ export interface StartOptions {
   backend: 'auto' | 'ddagrab' | 'gdigrab';
   encoders: string[];
   name: string;
+  /** Only the mouse: no screen capture (see capture/cursoronly.ts). */
+  cursorOnly?: boolean;
 }
 
 export interface FinalizeMedia {
@@ -72,7 +74,7 @@ export class RecordingSession {
     this.dir = dir;
     fs.mkdirSync(path.join(dir, 'capture'), { recursive: true });
     this.screen = createCaptureBackend(opts.target, {
-      ffmpeg: opts.ffmpeg, fps: opts.fps, scale: opts.scale, backend: opts.backend, encoders: opts.encoders, dir: path.join(dir, 'capture'),
+      ffmpeg: opts.ffmpeg, fps: opts.fps, scale: opts.scale, backend: opts.backend, encoders: opts.encoders, dir: path.join(dir, 'capture'), cursorOnly: opts.cursorOnly,
     });
     this.screen.onFatal = (m) => this.onFatal?.(m);
     this.inputLog = fs.createWriteStream(path.join(dir, 'capture', 'input.ndjson'), { flags: 'a' });

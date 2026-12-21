@@ -6,6 +6,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Adicionado
 - **Salvar predefinição no editor:** botão “Salvar” no topo do painel do editor. Dá um nome e os ajustes atuais (fundo, cursor, cliques, zoom, webcam e áudio) ficam guardados para as próximas gravações; com o mesmo nome, pergunta se quer substituir. Ao lado, “Aplicar predefinição…” aplica qualquer uma ao projeto aberto (Ctrl+Z desfaz).
+- **Só o mouse:** em Gravar, a opção “Gravar só o mouse” grava só o movimento e os cliques, sem capturar a tela. Na exportação, “Só o cursor (fundo transparente)” gera o cursor e os efeitos de clique em ProRes 4444 (.mov) ou WebM VP9, no tamanho e na posição da tela, para colocar por cima de uma gravação do OBS ou de outro programa. Também funciona em gravações normais.
 
 ### Documentação
 - Fotos, banner e GIF do README trocados por uma gravação real feita com o Smoove (mouse e digitação de verdade, numa página de demonstração com dados fictícios). Dá para refazer com `SMOOVE_README_MEDIA=1 npx playwright test readme-media`.

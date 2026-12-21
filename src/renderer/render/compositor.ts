@@ -494,34 +494,7 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   c.fillRect(card.x, card.y, card.w, card.h);
   if (src.screen) c.drawImage(src.screen, dx, dy, dw, dh);
 
-  // click effects (under the cursor)
-  const cs = edit.cursor;
-  const clicks = scene.project.clicks;
-  // overlay sizes are defined relative to a card 1080 px tall, then follow the zoom
-  const cardUnit = card.h / 1080;
-  for (const ck of clicks) {
-    const st = clickStyleFor(cs, ck);
-    if (st.effect === 'none') continue;
-    const dt = t - ck.t;
-    if (dt < 0) break;
-    if (dt > st.duration) continue;
-    const p = toCanvas(ck.x, ck.y);
-    drawClick(c, st, p.x, p.y, dt / st.duration, cardUnit * Math.sqrt(cam.zoom), W, H);
-  }
-
-  // cursor
-  if (cs.visible) {
-    const cur = cursorAt(scene.cursor, t, cs.interpolation);
-    if (cur) {
-      const p = toCanvas(cur.x, cur.y);
-      const size = cs.size * cardUnit * Math.pow(cam.zoom, 0.75);
-      let alpha = 1;
-      if (cs.hideWhenIdle > 0 && cur.idle > cs.hideWhenIdle) alpha = clamp(1 - (cur.idle - cs.hideWhenIdle) / 0.4, 0, 1);
-      const rot = (f: CursorFrame) => (cs.tilt ? clamp((f.vx / 1500) * cs.tilt, -cs.tilt, cs.tilt) : 0) + (f.swing || 0);
-      drawCursorTrail(c, cs, scene, t, toCanvas, size, alpha, rot);
-      drawCursor(c, cs, p.x, p.y, size, alpha, rot(cur), pressAt(clicks, t));
-    }
-  }
+  drawPointer(c, scene, t, toCanvas, card.h / 1080, cam.zoom, W, H);
   c.restore();
 
   if (edit.canvas.inset.enabled) {
@@ -534,6 +507,46 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   }
 
   drawWebcam(c, scene, t, src, W, H, unit);
+}
+
+/**
+ * Click effects and the cursor. Overlay sizes are defined relative to a card
+ * 1080 px tall (`cardUnit`), then follow the zoom.
+ */
+function drawPointer(c: Ctx, scene: Scene, t: number, toCanvas: (x: number, y: number) => { x: number; y: number }, cardUnit: number, zoom: number, W: number, H: number): void {
+  const cs = scene.edit.cursor;
+  const clicks = scene.project.clicks;
+  for (const ck of clicks) {
+    const st = clickStyleFor(cs, ck);
+    if (st.effect === 'none') continue;
+    const dt = t - ck.t;
+    if (dt < 0) break;
+    if (dt > st.duration) continue;
+    const p = toCanvas(ck.x, ck.y);
+    drawClick(c, st, p.x, p.y, dt / st.duration, cardUnit * Math.sqrt(zoom), W, H);
+  }
+  if (!cs.visible) return;
+  const cur = cursorAt(scene.cursor, t, cs.interpolation);
+  if (!cur) return;
+  const p = toCanvas(cur.x, cur.y);
+  const size = cs.size * cardUnit * Math.pow(zoom, 0.75);
+  let alpha = 1;
+  if (cs.hideWhenIdle > 0 && cur.idle > cs.hideWhenIdle) alpha = clamp(1 - (cur.idle - cs.hideWhenIdle) / 0.4, 0, 1);
+  const rot = (f: CursorFrame) => (cs.tilt ? clamp((f.vx / 1500) * cs.tilt, -cs.tilt, cs.tilt) : 0) + (f.swing || 0);
+  drawCursorTrail(c, cs, scene, t, toCanvas, size, alpha, rot);
+  drawCursor(c, cs, p.x, p.y, size, alpha, rot(cur), pressAt(clicks, t));
+}
+
+/**
+ * Transparent export: only the cursor and click effects, at the recorded
+ * screen's own coordinates (no zoom, background, card or webcam), so the
+ * layer lines up with another recording of the same screen.
+ */
+export function renderCursorLayer(c: Ctx, scene: Scene, t: number): void {
+  const W = scene.width; const H = scene.height;
+  const rec = scene.project.manifest.recording.screen;
+  c.clearRect(0, 0, W, H);
+  drawPointer(c, scene, t, (x, y) => ({ x: (x / rec.width) * W, y: (y / rec.height) * H }), H / 1080, 1, W, H);
 }
 
 /** Webcam media time for project time t. */

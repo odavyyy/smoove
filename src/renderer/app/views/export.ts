@@ -30,6 +30,10 @@ export function exportView(ctx: AppCtx): View {
   let resKey = '1080p';
   let profile: string = 'custom';
   let range = { enabled: false, start: 0, end: 0 };
+  // 'Só o cursor': kept in this view only, so a later normal export is not affected
+  const mouseOnly = rec.screen.backend === 'cursor-only';
+  let alpha = mouseOnly;
+  let alphaFmt: 'prores' | 'vp9' = 'prores';
   const form = h('div.surface');
   const side = h('div.stack', { style: 'gap:16px' });
 
@@ -59,8 +63,41 @@ export function exportView(ctx: AppCtx): View {
     return list;
   }
 
+  function alphaSection(): Section {
+    return {
+      title: 'Só o cursor (fundo transparente)',
+      intro: mouseOnly
+        ? 'Esta gravação tem só o mouse, então sai só o cursor e os efeitos de clique, com fundo transparente.'
+        : 'Exporta só o cursor e os efeitos de clique, sem a tela, com fundo transparente. Serve para colocar por cima de outra gravação da mesma tela (OBS, por exemplo) e sincronizar no seu editor.',
+      controls: [
+        { kind: 'custom', label: 'Exportar só o cursor', when: () => !mouseOnly, render: () => {
+          const i = h('input', { type: 'checkbox', checked: alpha, 'aria-label': 'Exportar só o cursor', onchange: () => { alpha = i.checked; refresh(); } });
+          return h('label.switch', i, h('span'));
+        } },
+        { kind: 'custom', label: 'Formato', when: () => alpha, render: () => {
+          const sel = h('select', { 'aria-label': 'Formato com transparência' }, h('option', { value: 'prores', selected: alphaFmt === 'prores' }, 'ProRes 4444 (.mov)'), h('option', { value: 'vp9', selected: alphaFmt === 'vp9' }, 'WebM VP9 (.webm)'));
+          sel.addEventListener('change', () => { alphaFmt = sel.value as 'prores' | 'vp9'; refresh(); });
+          return sel;
+        } },
+        { kind: 'custom', label: '', when: () => alpha, render: () => h('p.small.muted.hint', { style: 'margin:0' }, alphaFmt === 'prores'
+          ? 'O formato de edição mais aceito com transparência (DaVinci Resolve, Premiere, After Effects, Final Cut, OBS). Arquivo grande.'
+          : 'Arquivo bem menor. Abre no OBS, no navegador e em editores que leem WebM com transparência; alguns editores ignoram o canal alfa.') },
+        { kind: 'custom', label: '', when: () => alpha, render: () => h('p.small.muted.hint', { style: 'margin:0' }, `Sai no tamanho da tela gravada (${rec.screen.width}×${rec.screen.height}), sem zoom, fundo nem webcam, para o cursor cair no mesmo lugar. Sem áudio. Esconda o cursor na outra gravação (no OBS: desmarque “Capturar cursor”).`) },
+      ],
+    };
+  }
+
   function sections(): Section[] {
     const isGif = s.container === 'gif';
+    if (alpha) {
+      return [alphaSection(), { title: 'Imagem', controls: [
+        { kind: 'segmented', path: 'fps', label: 'Quadros por segundo', options: [['24', '24'], ['30', '30'], ['60', '60']], hint: 'Use o mesmo fps da outra gravação.' },
+      ] }, ...baseSections(false).filter((x) => x.title === 'Trecho')];
+    }
+    return [alphaSection(), ...baseSections(isGif)];
+  }
+
+  function baseSections(isGif: boolean): Section[] {
     return [
       {
         title: 'Formato', controls: [
@@ -172,19 +209,19 @@ export function exportView(ctx: AppCtx): View {
 
   function renderSide(): void {
     const dur = range.enabled ? Math.max(0, range.end - range.start) : totalOut(store.edit.segments);
-    const fpsOut = s.container === 'gif' ? s.gif.fps : s.fps;
-    const est = s.video.rateControl !== 'quality' && s.container !== 'gif' ? fmtBytes(((s.video.bitrateKbps + (s.audio.codec === 'none' ? 0 : s.audio.bitrateKbps)) * 1000 / 8) * dur) : null;
-    const chosen = s.encoder === 'auto' ? probe?.encoders.find((e) => e.codec === s.codec && e.works && e.hardware) ?? probe?.encoders.find((e) => e.codec === s.codec && e.works) : probe?.encoders.find((e) => e.id === s.encoder);
+    const fpsOut = s.container === 'gif' && !alpha ? s.gif.fps : s.fps;
+    const est = !alpha && s.video.rateControl !== 'quality' && s.container !== 'gif' ? fmtBytes(((s.video.bitrateKbps + (s.audio.codec === 'none' ? 0 : s.audio.bitrateKbps)) * 1000 / 8) * dur) : null;
+    const chosen = alpha ? probe?.encoders.find((e) => e.id === (alphaFmt === 'vp9' ? 'libvpx-vp9' : 'prores_ks')) : s.encoder === 'auto' ? probe?.encoders.find((e) => e.codec === s.codec && e.works && e.hardware) ?? probe?.encoders.find((e) => e.codec === s.codec && e.works) : probe?.encoders.find((e) => e.id === s.encoder);
     const summary = h('div.surface', { style: 'padding:16px' },
       h('h3', 'Resumo'),
       h('dl.stats', { style: 'grid-template-columns:repeat(2,1fr);margin:0' },
         h('div', h('dt', 'Duração'), h('dd', fmtTime(dur))),
-        h('div', h('dt', 'Saída'), h('dd', s.container === 'gif' ? `${s.gif.width} px` : `${s.width}×${s.height}`)),
+        h('div', h('dt', 'Saída'), h('dd', alpha ? `${rec.screen.width}×${rec.screen.height} transparente` : s.container === 'gif' ? `${s.gif.width} px` : `${s.width}×${s.height}`)),
         h('div', h('dt', 'Quadros'), h('dd', String(Math.ceil(dur * fpsOut)))),
         h('div', h('dt', 'Tamanho estimado'), h('dd', est ?? '—'))),
       h('p.small.muted', { style: 'margin:12px 0 0' }, chosen ? `Encoder: ${chosen.label}${chosen.hardware ? ' (hardware)' : ' (CPU)'}${chosen.works ? '' : ` — indisponível: ${chosen.reason ?? ''}`}` : 'Verificando encoders…'),
       h('p.small.muted', { style: 'margin:4px 0 0' }, 'Composição: Canvas 2D (GPU do Chromium quando disponível). Decodificação: WebCodecs.'));
-    const startBtn = btn('Exportar vídeo', { icon: 'export', cls: 'primary lg', disabled: running, onclick: () => void start() });
+    const startBtn = btn(alpha ? 'Exportar cursor' : 'Exportar vídeo', { icon: 'export', cls: 'primary lg', disabled: running, onclick: () => void start() });
     side.replaceChildren(summary, startBtn, progressBox());
   }
 
@@ -217,12 +254,15 @@ export function exportView(ctx: AppCtx): View {
 
   async function start(): Promise<void> {
     await store.flush();
-    const out = await window.smoove.export.chooseOutput(store.project.manifest.name, s.container);
+    const container = alpha ? (alphaFmt === 'vp9' ? 'webm' : 'mov') : s.container;
+    const out = await window.smoove.export.chooseOutput(alpha ? `${store.project.manifest.name} (cursor)` : store.project.manifest.name, container);
     if (!out) return;
     try {
       lastProgress = null;
       running = true;
-      const settings = { ...s, ...(s.container === 'gif' ? { codec: 'gif' as Codec } : {}) };
+      const settings: ExportSettings = alpha
+        ? { ...s, transparent: true, codec: alphaFmt, container: alphaFmt === 'vp9' ? 'webm' : 'mov', encoder: alphaFmt === 'vp9' ? 'libvpx-vp9' : 'prores_ks' }
+        : { ...s, transparent: false, ...(s.container === 'gif' ? { codec: 'gif' as Codec } : {}) };
       const r = await window.smoove.export.start({ dir: store.dir, edit: store.edit, settings, outPath: out, range: range.enabled ? { start: range.start, end: range.end } : undefined });
       if (r.fallbackReason) toast(r.fallbackReason);
       renderSide();

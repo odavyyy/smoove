@@ -119,6 +119,17 @@ test('screenshots of every view', async () => {
   await page.waitForSelector('button:has-text("Mostrar na pasta")', { timeout: 120000 });
   await page.screenshot({ path: '.shots/4b-export-done.png' });
   fs.writeFileSync('.shots/export.json', JSON.stringify({ exists: fs.existsSync(out), size: fs.existsSync(out) ? fs.statSync(out).size : 0 }));
+  // cursor only, transparent background
+  const outAlpha = path.join(root, 'ui-cursor.mov');
+  await app.evaluate(({ dialog }, o) => { (dialog as any).showSaveDialog = async () => ({ canceled: false, filePath: o }); }, outAlpha);
+  await page.click('label.switch:has(input[aria-label="Exportar só o cursor"])');
+  await expect(page.locator('button:has-text("Exportar cursor")')).toBeVisible();
+  await page.screenshot({ path: '.shots/4c-export-cursor.png' });
+  await page.click('button:has-text("Exportar cursor")');
+  await page.waitForFunction(() => document.body.innerText.includes('ui-cursor.mov') || !!document.querySelector('.notice.error') || document.body.innerText.includes('Concluído'), null, { timeout: 120000 });
+  await page.waitForSelector('button:has-text("Mostrar na pasta")', { timeout: 120000 });
+  await page.waitForTimeout(500);
+  expect(fs.existsSync(outAlpha) && fs.statSync(outAlpha).size > 10_000).toBe(true);
   await page.click('.rail button:has-text("Ajustes")');
   await page.waitForTimeout(8000);
   await scrub(page);
@@ -127,6 +138,10 @@ test('screenshots of every view', async () => {
   await page.waitForTimeout(3000);
   await scrub(page);
   await page.screenshot({ path: '.shots/6-record.png' });
+  await page.click('.field:has-text("Gravar só o mouse") label.switch');
+  await expect(page.locator('select[aria-label="Webcam"]')).toHaveCount(0);
+  await page.screenshot({ path: '.shots/6b-record-mouse-only.png' });
+  await page.click('.field:has-text("Gravar só o mouse") label.switch');
   fs.writeFileSync('.shots/errors.txt', errors.join('\n'));
   await app.close();
 });

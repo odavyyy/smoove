@@ -1,5 +1,5 @@
 /** Full FFmpeg command for an export: raw RGBA frames on stdin + audio files. */
-import { audioEncoderArgs, containerArgs, gifFilter, metadataArgs, videoEncoderArgs, type EncoderInfo, type ExportSettings } from './encoders';
+import { alphaEncoderArgs, audioEncoderArgs, containerArgs, gifFilter, metadataArgs, transparentFormat, videoEncoderArgs, type EncoderInfo, type ExportSettings } from './encoders';
 
 export interface AudioFileInput { path: string; loop?: boolean }
 
@@ -19,6 +19,13 @@ export interface ExportJobSpec {
 export function buildExportArgs(j: ExportJobSpec): string[] {
   const a = ['-hide_banner', '-nostdin', '-loglevel', 'error', '-progress', 'pipe:1', '-stats_period', '0.5', '-y',
     '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${j.width}x${j.height}`, '-r', String(j.fps), '-i', 'pipe:0'];
+  if (j.settings.transparent) {
+    // cursor layer only: keep the alpha channel, no audio
+    const fmt = transparentFormat(j.settings);
+    a.push(...alphaEncoderArgs(fmt.codec, j.settings.video.quality), '-an', ...metadataArgs(j.settings.metadata, j.appName), ...containerArgs(fmt.container));
+    a.push('-t', (Math.round(j.duration * 1000) / 1000).toString(), j.outPath);
+    return a;
+  }
   const isGif = j.settings.container === 'gif';
   if (!isGif) for (const f of j.audioFiles) { if (f.loop) a.push('-stream_loop', '-1'); a.push('-i', f.path); }
 

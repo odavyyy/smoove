@@ -16,6 +16,8 @@ export interface RecordingSettings {
   includeSystemAudio: boolean;
   countdown: number;
   livePreview: boolean;
+  /** Record only the mouse (movement and clicks), not the screen. */
+  cursorOnly?: boolean;
 }
 
 export interface Preset {

@@ -5,7 +5,7 @@ import { BRANDING } from '@shared/branding';
 import type { EditState, ProjectManifest } from '@shared/project';
 import type { ExportJob, VisionAssetUrls } from '@shared/ipc';
 import type { ExportSettings } from '@core/export/encoders';
-import { encoderInfo, FILE_EXT } from '@core/export/encoders';
+import { encoderInfo, FILE_EXT, transparentFormat } from '@core/export/encoders';
 import { BUILTIN_PRESETS, parsePreset, type Preset } from '@core/project/presets';
 import { initLogger, logger, logDirectory, setVerbose, isVerbose } from './logger';
 import { runDiagnostics } from './diagnostics';
@@ -290,13 +290,13 @@ function registerIpc(): void {
   });
 
   // ---- recording ----
-  handle('rec:start', async (_e, o: { source: SourceSpec; fps: number; scale: number; backend: 'auto' | 'ddagrab' | 'gdigrab'; name: string }) => {
+  handle('rec:start', async (_e, o: { source: SourceSpec; fps: number; scale: number; backend: 'auto' | 'ddagrab' | 'gdigrab'; name: string; cursorOnly?: boolean }) => {
     if (rec) throw new Error('Já existe uma gravação em andamento.');
     const ff = await ffmpegPath();
     const probe = await getProbe();
     const encoders = probe.encoders.filter((x) => x.codec === 'h264' && x.works && x.id !== 'h264_mf').map((x) => x.id);
     const target = await resolveTarget(ff, o.source);
-    const s = new RecordingSession({ ffmpeg: ff, target, fps: o.fps, scale: o.scale, backend: o.backend, encoders, name: o.name });
+    const s = new RecordingSession({ ffmpeg: ff, target, fps: o.fps, scale: o.scale, backend: o.backend, encoders, name: o.name, cursorOnly: !!o.cursorOnly });
     s.onFatal = (msg) => mainWin?.webContents.send('rec:fatal', msg);
     await s.start();
     rec = s;
@@ -437,6 +437,12 @@ function registerIpc(): void {
     if (exportActive()) throw new Error('Já existe uma exportação em andamento.');
     const ff = await ffmpegPath();
     const probe = await getProbe();
+    if (req.settings.transparent) {
+      // cursor layer: fixed alpha format, at the recorded screen's own size so it lines up
+      const fmt = transparentFormat(req.settings);
+      const sc = loadProject(req.dir).manifest.recording.screen;
+      req.settings = { ...req.settings, codec: fmt.codec, container: fmt.container, encoder: fmt.encoder, width: sc.width - (sc.width % 2), height: sc.height - (sc.height % 2) };
+    }
     const codec = req.settings.container === 'gif' ? 'gif' : req.settings.codec;
     const pick = pickEncoder(probe, codec, codec === 'gif' ? 'gif' : req.settings.encoder);
     if (!pick || !encoderInfo(pick.id)) {

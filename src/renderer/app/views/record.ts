@@ -127,21 +127,23 @@ export function recordView(ctx: AppCtx): View {
         if (p?.recording) saveRec(p.recording as Record<string, unknown>);
         renderSide();
       }),
+      toggle('Gravar só o mouse', !!r.cursorOnly, (v) => { saveRec({ cursorOnly: v }); renderSide(); }),
+      r.cursorOnly ? h('p.small.muted.hint', 'Grava só o movimento e os cliques do mouse, sem capturar a tela: fica bem mais leve. Na exportação sai só o cursor com fundo transparente (ProRes 4444 ou WebM), no tamanho e na posição da tela, para colocar por cima de outra gravação (OBS, por exemplo) e sincronizar no seu editor.') : null,
       seg('Quadros por segundo', r.fps, [[24, '24'], [30, '30'], [60, '60']], (v) => saveRec({ fps: v })),
-      seg('Resolução', r.scale, [[1, '100%'], [0.75, '75%'], [0.5, '50%']], (v) => saveRec({ scale: v })),
-      select('Webcam', r.webcamId, [['', 'Sem webcam'], ...cams.map((d, i) => [d.deviceId, d.label || `Câmera ${i + 1}`] as [string, string])], async (v) => { saveRec({ webcamId: v }); await previewCam(); renderSide(); }),
-      r.webcamId ? seg('Qualidade da webcam', r.webcamQuality, [['720p', '720p'], ['1080p', '1080p']], (v) => saveRec({ webcamQuality: v })) : null,
-      r.webcamId && camPreview ? camVideo : null,
-      select('Microfone', r.micId, [['', 'Sem microfone'], ...mics.map((d, i) => [d.deviceId, d.label || `Microfone ${i + 1}`] as [string, string])], async (v) => { saveRec({ micId: v }); renderSide(); }),
-      r.micId ? meter : null,
-      toggle('Áudio do sistema', r.includeSystemAudio, (v) => saveRec({ includeSystemAudio: v })),
+      r.cursorOnly ? null : seg('Resolução', r.scale, [[1, '100%'], [0.75, '75%'], [0.5, '50%']], (v) => saveRec({ scale: v })),
+      r.cursorOnly ? null : select('Webcam', r.webcamId, [['', 'Sem webcam'], ...cams.map((d, i) => [d.deviceId, d.label || `Câmera ${i + 1}`] as [string, string])], async (v) => { saveRec({ webcamId: v }); await previewCam(); renderSide(); }),
+      r.webcamId && !r.cursorOnly ? seg('Qualidade da webcam', r.webcamQuality, [['720p', '720p'], ['1080p', '1080p']], (v) => saveRec({ webcamQuality: v })) : null,
+      r.webcamId && camPreview && !r.cursorOnly ? camVideo : null,
+      r.cursorOnly ? null : select('Microfone', r.micId, [['', 'Sem microfone'], ...mics.map((d, i) => [d.deviceId, d.label || `Microfone ${i + 1}`] as [string, string])], async (v) => { saveRec({ micId: v }); renderSide(); }),
+      r.micId && !r.cursorOnly ? meter : null,
+      r.cursorOnly ? null : toggle('Áudio do sistema', r.includeSystemAudio, (v) => saveRec({ includeSystemAudio: v })),
       seg('Contagem regressiva', r.countdown, [[0, 'Não'], [3, '3 s'], [5, '5 s']], (v) => saveRec({ countdown: v })),
-      toggle('Prévia ao vivo da captura', r.livePreview, (v) => saveRec({ livePreview: v })),
+      r.cursorOnly ? null : toggle('Prévia ao vivo da captura', r.livePreview, (v) => saveRec({ livePreview: v })),
       h('div.row.small.muted', icon('keyboard'), 'Atalhos: ', h('span.kbd', settings.hotkeys.toggleRecord.replace('CommandOrControl', 'Ctrl')), ' gravar/parar, ', h('span.kbd', settings.hotkeys.togglePause.replace('CommandOrControl', 'Ctrl')), ' pausar'),
       btn('Começar a gravar', { icon: 'record', cls: 'record lg', onclick: () => void start() }),
     ].filter((x) => !!x) as HTMLElement[]);
     if (camPreview) camVideo.srcObject = camPreview;
-    if (r.micId) void previewMic(meter);
+    if (r.micId && !r.cursorOnly) void previewMic(meter);
   }
 
   // ------------------------------------------------------------------ recording
@@ -191,7 +193,8 @@ export function recordView(ctx: AppCtx): View {
     cap = new DeviceCapture();
     try {
       const r = settings.recording;
-      await cap.open({ webcamId: r.webcamId || null, micId: r.micId || null, systemAudio: r.includeSystemAudio, webcamQuality: r.webcamQuality === '1080p' ? '1080p' : '720p' });
+      const only = !!r.cursorOnly;
+      await cap.open({ webcamId: only ? null : r.webcamId || null, micId: only ? null : r.micId || null, systemAudio: !only && r.includeSystemAudio, webcamQuality: r.webcamQuality === '1080p' ? '1080p' : '720p' });
       for (const w of cap.warnings) toast(w, 'error');
       if (!(await countdown(r.countdown))) { cap.abort(); cap = null; state = 'idle'; ctx.busy = false; render(); return; }
       state = 'starting';
@@ -200,10 +203,10 @@ export function recordView(ctx: AppCtx): View {
       const s = spec;
       const source = s.kind === 'display' ? { kind: 'display', displayId: s.displayId, label: s.label } : s;
       const stamp = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-      await window.smoove.rec.start({ source, fps: r.fps, scale: r.scale, backend: r.captureBackend, name: `Gravação ${stamp}` });
+      await window.smoove.rec.start({ source, fps: r.fps, scale: r.scale, backend: r.captureBackend, name: only ? `Mouse ${stamp}` : `Gravação ${stamp}`, cursorOnly: only });
       await cap.start();
       state = 'recording';
-      if (r.livePreview && (s.kind === 'display' || s.kind === 'window')) {
+      if (!only && r.livePreview && (s.kind === 'display' || s.kind === 'window')) {
         try {
           livePrev = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: s.sourceId, maxWidth: 960, maxHeight: 540, maxFrameRate: 10 } } as unknown as MediaTrackConstraints });
         } catch { livePrev = null; }

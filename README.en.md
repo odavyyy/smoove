@@ -35,6 +35,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
 
 - **Recording**
   - Full screen, window or region at 24, 30 or 60 fps, with resolution scaling.
+  - **Mouse only:** records just the movement and clicks, no screen capture (much lighter). Exports the cursor on a transparent background to lay over a recording from OBS or another app.
   - Pause/resume, countdown, configurable global hotkeys and a floating bar that never shows up in the video.
   - Webcam, microphone and system audio recorded alongside and synced on the app's clock, with manual fine-tuning.
   - With an NVIDIA GPU, frames go straight from the GPU to the encoder (Desktop Duplication → NVENC) without touching the CPU. Other GPUs use whichever encoder passes the test, or the CPU.
@@ -56,6 +57,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
   - Music track with volume, fades and loop.
 - **Export**
   - H.264, HEVC, AV1, VP9, ProRes or GIF, with quality modes, an advanced panel, metadata and range.
+  - **Cursor only, transparent background:** ProRes 4444 (.mov) or WebM VP9, at the recorded screen's size and position, no zoom or background.
   - Progress with fps, ETA, CPU, memory and GPU.
   - Every hardware encoder (NVIDIA, AMD, Intel) is test-encoded before being offered; if it fails, the app falls back and explains why.
   - **Only NVENC has been verified on real hardware.** AMD and Intel are labelled "not tested".
