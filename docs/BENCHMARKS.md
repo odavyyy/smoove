@@ -31,9 +31,9 @@ Os números valem só para a máquina acima. Rode `npm run bench` para medir a s
 
 ### Conversão para NV12 na GPU em vez de `getImageData` + RGBA (2026-12-22)
 
-A versão 0.1.2 e a atual foram medidas alternadas, duas vezes cada, no mesmo PC e em seguida. Os valores são fps de saída das duas rodadas.
+A versão 0.1.2 e a 0.1.3 foram medidas alternadas, duas vezes cada, no mesmo PC e em seguida. Os valores são fps de saída das duas rodadas.
 
-| Caso | 0.1.2 | Atual |
+| Caso | 0.1.2 | 0.1.3 |
 |---|---|---|
 | 1080p30 → 1080p30, NVENC | 95 e 105 | 147 e 161 |
 | 1080p30 → 1080p60, NVENC | 135 e 125 | 169 e 243 |

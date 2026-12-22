@@ -7,7 +7,7 @@
 export const BRANDING = {
   productName: 'Smoove',
   tagline: 'Gravação de tela com zoom inteligente, cursor fluido e câmera que acompanha você.',
-  version: '0.1.2',
+  version: '0.1.3',
   appId: 'io.github.odavyyy.smoove',
   developer: {
     name: 'oDavyy',

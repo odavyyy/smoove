@@ -64,7 +64,7 @@ Gera em `release/<versão>/`:
 `npm run pack` gera só a pasta `release/<versão>/win-unpacked` (mais rápido, bom para testar). Para validar o pacote:
 
 ```powershell
-$env:SMOOVE_EXE = "$PWD\release\0.1.2\win-unpacked\Smoove.exe"; npx playwright test packaged
+$env:SMOOVE_EXE = "$PWD\release\0.1.3\win-unpacked\Smoove.exe"; npx playwright test packaged
 ```
 
 ## Build de teste (para quem vai testar em outro hardware)
@@ -91,7 +91,7 @@ Os executáveis não são assinados. Para assinar, configure `CSC_LINK` e `CSC_K
 
 ## Mudar nome, desenvolvedor e links
 
-Os links apontam para `github.com/odavyyy/smoove`, que ainda não foi criado. A fonte principal é `src/shared/branding.ts` (nome, desenvolvedor, links que aparecem no app). Como algumas ferramentas não leem TypeScript, os mesmos valores aparecem também em:
+Os links apontam para `github.com/odavyyy/smoove`. A fonte principal é `src/shared/branding.ts` (nome, desenvolvedor, links que aparecem no app). Como algumas ferramentas não leem TypeScript, os mesmos valores aparecem também em:
 
 | Arquivo | Campos |
 |---|---|

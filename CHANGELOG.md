@@ -2,7 +2,7 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.1.3] — 2026-12-22
 
 ### Adicionado
 - **Cortes automáticos** (aba Cortes): encontra as pausas em que ninguém fala, a tela não muda e o mouse não se mexe, marca na linha do tempo e remove ou acelera todas de uma vez. Digitar em silêncio conta como atividade; o cursor de texto piscando, não.
