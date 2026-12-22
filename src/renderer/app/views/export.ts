@@ -196,7 +196,7 @@ export function exportView(ctx: AppCtx): View {
           ...(['start', 'end'] as const).map((k) => ({
             kind: 'custom' as const, label: k === 'start' ? 'Início (s)' : 'Fim (s)', when: () => range.enabled, render: () => {
               const i = h('input', { type: 'number', step: 0.1, min: 0, value: String(range[k].toFixed(2)) });
-              i.addEventListener('change', () => { range[k] = Math.max(0, Number(i.value) || 0); });
+              i.addEventListener('change', () => { range[k] = Math.min(totalOut(store.edit.segments), Math.max(0, Number(i.value) || 0)); i.value = range[k].toFixed(2); renderSide(); });
               return i;
             },
           })),
@@ -266,6 +266,7 @@ export function exportView(ctx: AppCtx): View {
   }
 
   async function start(): Promise<void> {
+    if (range.enabled && range.end - range.start < 0.05) { toast('No trecho a exportar, o fim precisa vir depois do início.', 'error'); return; }
     await store.flush();
     const container = alpha ? (alphaFmt === 'vp9' ? 'webm' : 'mov') : s.container;
     const out = await window.smoove.export.chooseOutput(alpha ? `${store.project.manifest.name} (cursor)` : store.project.manifest.name, container);
@@ -296,6 +297,8 @@ export function exportView(ctx: AppCtx): View {
     s = structuredClone(st.export) as ExportSettings;
     const match = RES.find(([, l]) => l > 0 && Math.min(s.width, s.height) === l);
     resKey = match ? match[0] : 'custom';
+    // the saved size may come from a project with another shape: keep the resolution, follow this project's format
+    if (resKey !== 'custom') applyRes(resKey);
     if (!s.metadata.title) s.metadata.title = store.project.manifest.name;
     refresh();
     try { probe = (await window.smoove.probe.get(false)) as Probe; refresh(); } catch (e) { toast(`Teste de encoders falhou: ${errorText(e)}`, 'error'); }

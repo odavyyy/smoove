@@ -1,6 +1,6 @@
 import { h, btn, icon, toast, errorText, fmtTime } from '../ui';
 import type { AppCtx, View } from '../main';
-import { DeviceCapture, levelMeter } from '../capture';
+import { DeviceCapture, levelMeter, openCamera, deviceError } from '../capture';
 import { applyPresetToEdit, type Preset } from '@core/project/presets';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
 import { fpsField, captureFpsHint } from '../fps';
@@ -34,7 +34,16 @@ export function recordView(ctx: AppCtx): View {
   let lastTick = 0;
   let timer = 0;
   let livePrev: MediaStream | null = null;
-  const offFatal = window.smoove.rec.onFatal((msg) => { toast(`A gravação parou: ${msg}`, 'error'); void abort(); });
+  let disposed = false;
+  let switching = false;      // pause/resume in progress
+  let take = 0;               // identifies the current start(): cancelling bumps it
+  let camSeq = 0;             // only the latest camera/mic request may keep its stream
+  let micSeq = 0;
+  // capture lost for good: finish with what was recorded (never abort, that deletes the project)
+  let lost = false;           // it was lost before the take finished starting: stop() runs right after
+  const offFatal = window.smoove.rec.onFatal((msg) => { toast(`A gravação parou: ${msg}`, 'error'); if (state === 'starting') lost = true; else void stop(); });
+  const onDevices = () => void (async () => { if (state !== 'idle' || !settings) return; await loadDevices(); if (state === 'idle' && side.isConnected) renderSide(); })();
+  navigator.mediaDevices.addEventListener('devicechange', onDevices);
 
   const sourceGrid = h('div.sources');
   const side = h('aside.surface.rec-panel');
@@ -91,22 +100,31 @@ export function recordView(ctx: AppCtx): View {
     }
   }
   async function previewCam(): Promise<void> {
+    const seq = ++camSeq;
     camPreview?.getTracks().forEach((t) => t.stop());
     camPreview = null;
-    if (!settings.recording.webcamId) return;
-    try { camPreview = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: settings.recording.webcamId }, width: { ideal: 640 } } }); } catch (e) { toast(`Webcam: ${(e as Error).name}`, 'error'); }
+    if (!settings.recording.webcamId || disposed) return;
+    try {
+      const s = await openCamera({ deviceId: { exact: settings.recording.webcamId }, width: { ideal: 640 } });
+      // left the screen, started recording or picked another camera meanwhile: don't keep it open
+      if (seq !== camSeq) s.getTracks().forEach((t) => t.stop()); else camPreview = s;
+    } catch (e) { if (seq === camSeq) toast(`Webcam: ${deviceError(e)}`, 'error'); }
   }
   async function previewMic(meter: HTMLElement): Promise<void> {
+    const seq = ++micSeq;
     stopMeter?.(); stopMeter = null;
     micPreview?.getTracks().forEach((t) => t.stop());
     micPreview = null;
-    if (!settings.recording.micId) return;
+    if (!settings.recording.micId || disposed) return;
     try {
-      micPreview = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: settings.recording.micId } } });
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: settings.recording.micId } } });
+      if (seq !== micSeq) { s.getTracks().forEach((t) => t.stop()); return; }
+      micPreview = s;
       stopMeter = levelMeter(micPreview, (v) => { (meter.firstElementChild as HTMLElement).style.width = `${v * 100}%`; });
-    } catch (e) { toast(`Microfone: ${(e as Error).name}`, 'error'); }
+    } catch (e) { if (seq === micSeq) toast(`Microfone: ${deviceError(e)}`, 'error'); }
   }
   function releasePreviews(): void {
+    camSeq++; micSeq++;
     stopMeter?.(); stopMeter = null;
     camPreview?.getTracks().forEach((t) => t.stop()); camPreview = null;
     micPreview?.getTracks().forEach((t) => t.stop()); micPreview = null;
@@ -181,41 +199,51 @@ export function recordView(ctx: AppCtx): View {
     timer = requestAnimationFrame(tick);
   }
 
-  async function countdown(n: number): Promise<boolean> {
+  /** False when Esc or the cancel shortcut stopped it. */
+  async function countdown(n: number, mine: number): Promise<boolean> {
     if (n <= 0) return true;
     const ov = h('div.countdown', { role: 'timer' }, String(n));
     let cancelled = false;
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') cancelled = true; };
     window.addEventListener('keydown', esc);
     document.body.append(ov);
-    for (let i = n; i > 0 && !cancelled; i--) { ov.textContent = String(i); await new Promise((r) => setTimeout(r, 1000)); }
+    for (let left = n * 10; left > 0 && !cancelled && mine === take; left--) { ov.textContent = String(Math.ceil(left / 10)); await new Promise((r) => setTimeout(r, 100)); }
     ov.remove();
     window.removeEventListener('keydown', esc);
-    return !cancelled;
+    return !cancelled && mine === take;
   }
 
   async function start(): Promise<void> {
-    if (state !== 'idle') return;
+    await ready; // the global shortcut can arrive before the screen has loaded
+    if (state !== 'idle' || disposed) return;
     if (!spec) { toast('Escolha uma tela, janela ou região.'); return; }
     releasePreviews();
     ctx.busy = true;
     state = 'countdown';
-    cap = new DeviceCapture();
+    const mine = ++take;
+    const my = cap = new DeviceCapture();
+    let recording = false; // main process has an open session
     try {
       const r = settings.recording;
       const only = !!r.cursorOnly;
-      await cap.open({ webcamId: only ? null : r.webcamId || null, micId: only ? null : r.micId || null, systemAudio: !only && r.includeSystemAudio, webcamQuality: r.webcamQuality === '1080p' ? '1080p' : '720p' });
-      for (const w of cap.warnings) toast(w, 'error');
-      if (!(await countdown(r.countdown))) { cap.abort(); cap = null; state = 'idle'; ctx.busy = false; render(); return; }
+      await my.open({ webcamId: only ? null : r.webcamId || null, micId: only ? null : r.micId || null, systemAudio: !only && r.includeSystemAudio, webcamQuality: r.webcamQuality === '1080p' ? '1080p' : '720p' });
+      if (mine !== take) { my.abort(); return; }
+      for (const w of my.warnings) toast(w, 'error');
+      if (!(await countdown(r.countdown, mine))) { my.abort(); if (mine === take) backToIdle(); return; }
       state = 'starting';
+      lost = false;
       elapsed = 0;
       renderRecording();
       const s = spec;
       const source = s.kind === 'display' ? { kind: 'display', displayId: s.displayId, label: s.label } : s;
       const stamp = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
       await window.smoove.rec.start({ source, fps: r.fps, scale: r.scale, backend: r.captureBackend, name: only ? `Mouse ${stamp}` : `Gravação ${stamp}`, cursorOnly: only });
-      await cap.start();
+      recording = true;
+      if (mine === take) await my.start((kind) => toast(`${kind === 'webcam' ? 'A webcam' : kind === 'mic' ? 'O microfone' : 'O áudio do sistema'} foi desconectado. A gravação continua sem ele.`, 'error'));
+      // cancelled while the capture was starting
+      if (mine !== take) { my.abort(); await window.smoove.rec.cancel().catch(() => undefined); return; }
       state = 'recording';
+      if (lost) { await stop(); return; }
       if (!only && r.livePreview && (s.kind === 'display' || s.kind === 'window')) {
         try {
           livePrev = await navigator.mediaDevices.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop', chromeMediaSourceId: s.sourceId, maxWidth: 960, maxHeight: 540, maxFrameRate: 10 } } as unknown as MediaTrackConstraints });
@@ -223,17 +251,32 @@ export function recordView(ctx: AppCtx): View {
       }
       renderRecording();
     } catch (e) {
-      cap?.abort(); cap = null;
-      state = 'idle'; ctx.busy = false;
+      my.abort();
+      // without this the main process would keep recording and refuse the next take
+      if (recording) await window.smoove.rec.cancel().catch(() => undefined);
+      if (mine !== take) return;
       toast(`Não foi possível começar: ${errorText(e)}`, 'error');
-      render();
+      backToIdle();
     }
   }
 
+  /** Back to the setup screen, with the camera preview the recording had taken over. */
+  function backToIdle(): void {
+    cap = null; state = 'idle'; ctx.busy = false;
+    render();
+    void previewCam().then(() => { if (state === 'idle' && !disposed) renderSide(); });
+  }
+
   async function togglePause(): Promise<void> {
-    if (state === 'recording') { await window.smoove.rec.pause(); cap?.pause(); state = 'paused'; }
-    else if (state === 'paused') { await window.smoove.rec.resume(); cap?.resume(); state = 'recording'; }
-    renderRecording();
+    if (switching || (state !== 'recording' && state !== 'paused')) return;
+    switching = true;
+    const was = state;
+    try {
+      if (was === 'recording') { await window.smoove.rec.pause(); cap?.pause(); } else { await window.smoove.rec.resume(); cap?.resume(); }
+      if (state === was) state = was === 'recording' ? 'paused' : 'recording';
+    } catch (e) { toast(`Não foi possível ${was === 'recording' ? 'pausar' : 'continuar'}: ${errorText(e)}`, 'error'); }
+    switching = false;
+    if (state === 'recording' || state === 'paused') renderRecording();
   }
 
   async function stop(): Promise<void> {
@@ -257,10 +300,10 @@ export function recordView(ctx: AppCtx): View {
 
   async function abort(): Promise<void> {
     livePrev?.getTracks().forEach((t) => t.stop()); livePrev = null;
+    take++;
     cap?.abort(); cap = null;
     await window.smoove.rec.cancel().catch(() => undefined);
-    state = 'idle'; ctx.busy = false;
-    render();
+    backToIdle();
   }
 
   /** Apply the chosen preset, run local analysis, open the editor. */
@@ -297,24 +340,27 @@ export function recordView(ctx: AppCtx): View {
     renderSide();
   }
 
-  void (async () => {
+  const ready = (async () => {
     settings = await window.smoove.settings.get();
     presets = await window.smoove.presets.list();
     await loadDevices();
     if (settings.recording.webcamId && !devices.some((d) => d.deviceId === settings.recording.webcamId)) settings.recording.webcamId = '';
     if (settings.recording.micId && !devices.some((d) => d.deviceId === settings.recording.micId)) settings.recording.micId = '';
-    await previewCam();
+    if (disposed) return;
     render();
+    // the screen shows right away; the camera can take a few seconds to open
+    void previewCam().then(() => { if (state === 'idle' && !disposed) renderSide(); });
     await loadSources();
   })();
 
   return {
     el,
-    dispose: () => { releasePreviews(); cancelAnimationFrame(timer); offFatal(); livePrev?.getTracks().forEach((t) => t.stop()); },
+    dispose: () => { disposed = true; navigator.mediaDevices.removeEventListener('devicechange', onDevices); releasePreviews(); cancelAnimationFrame(timer); offFatal(); livePrev?.getTracks().forEach((t) => t.stop()); },
     onHotkey: (a) => {
       if (a === 'toggleRecord') { if (state === 'idle') void start(); else void stop(); return true; }
       if (a === 'togglePause') { void togglePause(); return true; }
-      if (a === 'cancel') { if (state !== 'idle') void abort(); return true; }
+      // 'stopping': the take is being saved, cancelling now would delete it
+      if (a === 'cancel') { if (state !== 'idle' && state !== 'stopping') void abort(); return true; }
       return false;
     },
   };

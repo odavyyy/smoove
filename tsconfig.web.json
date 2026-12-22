@@ -3,7 +3,11 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [],
     "strict": true,
     "noImplicitOverride": true,
@@ -13,7 +17,19 @@
     "isolatedModules": true,
     "noEmit": true,
     "baseUrl": ".",
-    "paths": { "@core/*": ["src/core/*"], "@shared/*": ["src/shared/*"] }
+    "paths": {
+      "@core/*": [
+        "src/core/*"
+      ],
+      "@shared/*": [
+        "src/shared/*"
+      ]
+    }
   },
-  "include": ["src/renderer/**/*", "src/core/**/*", "src/shared/**/*"]
+  "include": [
+    "src/renderer/**/*",
+    "src/core/**/*",
+    "src/shared/**/*",
+    "tests/unit/panels.test.ts"
+  ]
 }

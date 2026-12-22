@@ -2,6 +2,24 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Corrigido
+- **Travamento ao sair do editor:** trocar de tela enquanto um quadro era decodificado podia congelar a janela para sempre, principalmente em gravações com webcam.
+- **Setas das seções:** abrem e fecham sempre (antes só o primeiro clique funcionava), e ligar uma seção como “Brilho” já mostra as opções dela.
+- **Controles deslizantes:** não param mais no meio do arrasto, inclusive quando uma análise termina enquanto o controle está pressionado. Atalhos como Ctrl+Z e Espaço funcionam depois de mexer neles.
+- **Cores com transparência** (sombra, brilho) não perdem mais a transparência ao trocar a cor.
+- **Webcam:** o fundo “Remover” não deixa mais um disco preto; a imagem não sai mais cerca de 2 quadros atrasada; a prévia volta depois de cancelar uma gravação; câmera ocupada tem nova tentativa e mensagem clara; aviso se a câmera ou o microfone for desconectado.
+- **Ajuste de sincronia da webcam e do microfone:** valores positivos agora atrasam, como diz o texto.
+- **Perda da captura no meio da gravação:** o que já foi gravado é salvo. Antes o projeto era apagado. O atalho de cancelar também não apaga mais uma gravação que está sendo salva.
+- **Cancelar na contagem regressiva** cancela de verdade.
+- **Exportação:** o tamanho segue o formato do projeto ao abrir a tela, e a música começa no ponto certo ao exportar só um trecho.
+- A prévia do editor abaixa a música quando há voz, como na exportação.
+
+### Alterado
+- **Sons de clique:** ficam Suave e Pop; os outros foram trocados por Mouse, Mouse silencioso e Trackpad, com botão “Ouvir”. Projetos antigos são convertidos ao abrir.
+- O tamanho do efeito de clique aparece em porcentagem.
+
 ## [0.1.1] — 2026-12-21
 
 ### Adicionado

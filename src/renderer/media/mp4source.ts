@@ -26,6 +26,7 @@ export class Mp4FrameSource {
   private waiters: Array<() => void> = [];
   private current: VideoFrame | null = null;
   private error: Error | null = null;
+  private closed = false;
 
   constructor(private read: ByteReader, private size: number) {}
 
@@ -53,6 +54,10 @@ export class Mp4FrameSource {
     this.width = track.video!.width;
     this.height = track.video!.height;
     this.samples = trak.samples.map((s) => ({ cts: s.cts, dts: s.dts, offset: s.offset, size: s.size, sync: s.is_sync, duration: s.duration }));
+    // B-frames shift every cts by a constant that the MP4 edit list undoes; without this
+    // the picture (e.g. the webcam, x264) would be shown a couple of frames late
+    const first = this.samples.reduce((m, s) => Math.min(m, s.cts), Infinity);
+    if (Number.isFinite(first)) for (const s of this.samples) s.cts -= first;
     this.ptsSorted = this.samples.map((s) => s.cts).sort((a, b) => a - b);
     const last = this.samples.reduce((m, s) => Math.max(m, s.cts + s.duration), 0);
     this.duration = last / this.timescale;
@@ -76,6 +81,7 @@ export class Mp4FrameSource {
   }
 
   private resetDecoder(from: number): void {
+    if (this.closed) return; // closed during init(): do not open a decoder nobody will release
     try { this.decoder?.close(); } catch { /* ignore */ }
     for (const f of this.frames) f.close();
     this.frames = [];
@@ -121,7 +127,7 @@ export class Mp4FrameSource {
 
   private async feed(n: number): Promise<void> {
     for (let k = 0; k < n && this.nextFeed < this.samples.length; k++) {
-      if (this.decoder!.state === 'closed') return; // error callback has the reason
+      if (this.decoder!.state === 'closed') { this.error ??= new Error('O decodificador de vídeo fechou.'); return; }
       const s = this.samples[this.nextFeed++];
       const data = await this.read(s.offset, s.size);
       // the decoder can close while we were reading (async error): stop, frameAt handles it
@@ -130,9 +136,9 @@ export class Mp4FrameSource {
     }
   }
 
-  /** The decoded frame shown at time t (seconds). The returned frame stays valid until the next call. */
+  /** The decoded frame shown at time t (seconds). The returned frame stays valid until the next call. Null once closed. */
   async frameAt(t: number): Promise<VideoFrame | null> {
-    if (!this.samples.length) return null;
+    if (this.closed || !this.samples.length) return null;
     const cts = this.targetCts(Math.max(0, t));
     if (this.error) {
       if (this.fallbackToSoftware(this.samples.findIndex((s) => s.cts === cts))) return this.frameAt(t);
@@ -153,6 +159,8 @@ export class Mp4FrameSource {
     }
 
     for (;;) {
+      // close() ran while we were waiting: without this the loop never yields and hangs the window
+      if (this.closed) return null;
       if (this.error) {
         if (this.fallbackToSoftware(idx)) return this.frameAt(t);
         throw this.error;
@@ -185,11 +193,13 @@ export class Mp4FrameSource {
   }
 
   close(): void {
+    this.closed = true;
     try { this.decoder?.close(); } catch { /* ignore */ }
     for (const f of this.frames) f.close();
     this.current?.close();
     this.frames = [];
     this.current = null;
+    this.wake();
   }
 }
 

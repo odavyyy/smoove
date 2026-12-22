@@ -38,6 +38,7 @@ export class Player {
   private images = new Map<string, ImageBitmap>();
   private masker: MaskMaker | null = null;
   private maskerLoading = false;
+  private maskerFailed = false;
   private busy = false;
   private want: number | null = null;
   private raf = 0;
@@ -62,6 +63,8 @@ export class Player {
     if (u.webcam) {
       try { this.webcam = await source(u.webcam); } catch (e) { this.onError?.(`Webcam não pôde ser carregada: ${(e as Error).message}`); }
     }
+    // left the editor while the videos were opening: dispose() had nothing to close yet
+    if (this.disposed) { this.screen.close(); this.webcam?.close(); return; }
     for (const kind of ['mic', 'system', 'music'] as const) this.attachAudio(kind);
     this.request();
   }
@@ -86,13 +89,14 @@ export class Player {
         if (url === e.cursor.imageDataUrl) registerCursorImage(url, bmp);
       } catch { /* invalid image: compositor falls back */ }
     }
-    if (this.webcam && e.webcam.enabled && e.webcam.background.mode !== 'none' && !this.masker && !this.maskerLoading) {
+    if (this.webcam && e.webcam.enabled && e.webcam.background.mode !== 'none' && !this.masker && !this.maskerLoading && !this.maskerFailed) {
       this.maskerLoading = true;
       try {
         const assets = (await window.smoove.app.info()).vision as { wasmBase: string; faceModel: string; segModel: string; available: boolean };
         if (assets.available) this.masker = new MaskMaker((await createSegmenter(assets)).segmenter);
-        else this.onError?.('Modelos de segmentação ausentes: rode "npm run models".');
-      } catch (err) { this.onError?.(`Remoção de fundo indisponível: ${(err as Error).message}`); }
+        else { this.maskerFailed = true; this.onError?.('Modelos de segmentação ausentes: rode "npm run models".'); }
+        if (this.disposed) { this.masker?.close(); this.masker = null; }
+      } catch (err) { this.maskerFailed = true; this.onError?.(`Remoção de fundo indisponível: ${(err as Error).message}`); }
       this.maskerLoading = false;
     }
   }
@@ -136,12 +140,13 @@ export class Player {
         await this.draw(t);
       }
     } catch (e) {
-      this.onError?.(`Falha na prévia: ${(e as Error).message}`);
+      if (!this.disposed) this.onError?.(`Falha na prévia: ${(e as Error).message}`);
     } finally { this.busy = false; }
   }
 
   private async draw(outT: number): Promise<void> {
     await this.ensureAssets();
+    if (this.disposed) return;
     const scene = this.ensureScene();
     if (!scene || !this.screen) return;
     const segs = this.store.edit.segments;
@@ -149,10 +154,12 @@ export class Player {
     const map = outputToSource(segs, Math.min(outT, Math.max(0, this.duration - 1e-4)));
     const srcT = map.srcTime;
     const frame = await this.screen.frameAt(srcT);
+    if (this.disposed) return;
     let cam: VideoFrame | null = null;
     let mask: OffscreenCanvas | null = null;
     if (this.webcam && this.store.edit.webcam.enabled) {
       cam = await this.webcam.frameAt(Math.max(0, webcamTimeFor(scene, srcT)));
+      if (this.disposed) return;
       if (cam && this.masker && this.store.edit.webcam.background.mode !== 'none') mask = this.masker.mask(cam, Math.round(performance.now()));
     }
     renderFrame(this.ctx, scene, srcT, {
@@ -229,7 +236,7 @@ export class Player {
       if (!tr.enabled || (a.kind !== 'music' && !stream)) { a.el.pause(); continue; }
       const fadeIn = tr.fadeIn > 0 ? Math.min(1, outT / tr.fadeIn) : 1;
       const fadeOut = tr.fadeOut > 0 ? Math.min(1, (this.duration - outT) / tr.fadeOut) : 1;
-      a.el.volume = Math.max(0, Math.min(1, tr.volume * fadeIn * fadeOut));
+      a.el.volume = Math.max(0, Math.min(1, tr.volume * fadeIn * fadeOut * (a.kind === 'music' ? this.duck(srcT) : 1)));
       let target: number;
       if (a.kind === 'music') {
         const mus = st.music;
@@ -245,6 +252,14 @@ export class Player {
       if (reseek || Math.abs(a.el.currentTime - target) > 0.2) a.el.currentTime = target;
       if (a.el.paused) void a.el.play().catch(() => { /* not yet loaded */ });
     }
+  }
+
+  /** Music gain under speech, same shape as the export (duckExpression: 150 ms ramps). */
+  private duck(t: number): number {
+    const amount = this.store.edit.audio.music.duckOnVoice;
+    let d = 0;
+    for (const s of this.store.project.vad?.segments ?? []) d = Math.max(d, Math.min(1, (t - s.start + 0.15) / 0.15, (s.end + 0.15 - t) / 0.15));
+    return 1 - amount * d;
   }
 
   get currentSourceTime(): number { return this.lastSrcT; }
@@ -271,6 +286,7 @@ export class Player {
     for (const a of this.audio) { a.el.pause(); a.el.src = ''; }
     this.screen?.close();
     this.webcam?.close();
+    this.masker?.close();
     for (const b of this.images.values()) b.close();
   }
 }

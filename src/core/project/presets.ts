@@ -5,7 +5,7 @@
  */
 import type { EditState } from '@shared/project';
 import type { ExportSettings } from '../export/encoders';
-import { deepMerge, type DeepPartial } from './manifest';
+import { deepMerge, migrateLook, type DeepPartial } from './manifest';
 import { CURSOR_STYLES } from '../cursor/styles';
 
 export interface RecordingSettings {
@@ -125,7 +125,7 @@ export function parsePreset(raw: unknown): Preset {
   if (typeof r.name !== 'string' || !r.name.trim()) throw new PresetError('Preset sem nome.');
   const obj = (v: unknown) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : undefined);
   // `segments` and manual keyframes are project-specific — never imported via presets
-  const edit = obj(r.edit) as Preset['edit'];
+  const edit = migrateLook(obj(r.edit)) as Preset['edit'];
   if (edit) { delete (edit as Record<string, unknown>).segments; if (edit.zoom) delete (edit.zoom as Record<string, unknown>).manual; }
   return {
     kind: 'smoove-preset', version: 1,

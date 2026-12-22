@@ -24,6 +24,23 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return out as T;
 }
 
+/**
+ * Fixes values written by Smoove ≤ 0.1.1 in an `edit` block (project or preset, possibly partial):
+ *  - click effect size: the slider saved 10..200 where the model expects 0.1..2;
+ *  - click sounds that were replaced by better ones.
+ */
+export function migrateLook<T>(edit: T): T {
+  if (!isObj(edit) || !isObj(edit.cursor)) return edit;
+  const c = edit.cursor;
+  for (const k of ['clickLeft', 'clickRight', 'clickMiddle']) {
+    const s = c[k];
+    if (isObj(s) && typeof s.size === 'number' && s.size >= 10) s.size /= 100;
+  }
+  const renamed: Record<string, string> = { mechanical: 'mouse', tactile: 'trackpad' };
+  if (isObj(c.sound) && typeof c.sound.preset === 'string') c.sound.preset = renamed[c.sound.preset] ?? c.sound.preset;
+  return edit;
+}
+
 export class ManifestError extends Error {}
 
 /** Validate + migrate + back-fill a parsed project.json. Throws ManifestError with a readable reason. */
@@ -39,7 +56,7 @@ export function normalizeManifest(raw: unknown): ProjectManifest {
   if (typeof screen.file !== 'string') throw new ManifestError('Arquivo da tela ausente no projeto.');
   const duration = typeof screen.duration === 'number' && screen.duration > 0 ? screen.duration : 0;
   // schema 0 → 1: older drafts had no `edit` block (nothing else to migrate yet)
-  const edit = deepMerge<EditState>(defaultEditState(duration), raw.edit ?? {});
+  const edit = deepMerge<EditState>(defaultEditState(duration), migrateLook(raw.edit ?? {}));
   if (!edit.segments.length) edit.segments = defaultEditState(duration).segments;
   const m = raw as unknown as ProjectManifest;
   return { ...m, schema: PROJECT_SCHEMA, edit };

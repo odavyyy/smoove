@@ -103,7 +103,7 @@ if (str.includes('h264_nvenc')) cachedHwEncoder = 'h264_nvenc'; else if (str.inc
 
 - O **código** é MIT: pode ser usado, modificado e redistribuído desde que o aviso de copyright e a licença sejam mantidos. O Smoove mantém o aviso em `LICENSE` e `NOTICE.md` e marca os arquivos derivados com cabeçalho.
 - **`backgrounds/*.jpg`** são papéis de parede do Windows e do macOS, de propriedade da Microsoft e da Apple. **Não estão cobertos pela MIT do autor e não foram reutilizados.** O Smoove gera os próprios fundos de forma procedural.
-- **`assets/mouseclick.mp3`** tem procedência não documentada e **não foi reutilizado**. Os sons de clique do Smoove são sintetizados.
+- **`assets/mouseclick.mp3`** tem procedência não documentada e **não foi reutilizado**. Os sons Suave e Pop são sintetizados; Mouse, Mouse silencioso e Trackpad são amostras CC0 do SFX Kit (Wyzowl).
 - O `ffmpeg-static` distribui um binário FFmpeg sob **GPL** (build gyan.dev com libx264 e libx265). Quem redistribui precisa repassar o aviso, o que está feito em `THIRD_PARTY_NOTICES.md`.
 
 ## 5. O que aproveitar, modificar ou reescrever
@@ -124,7 +124,7 @@ if (str.includes('h264_nvenc')) cachedHwEncoder = 'h264_nvenc'; else if (str.inc
 | PiP da webcam (círculo ou retângulo, arrastar, espelho) | **Modificado** | Mais formas, borda, sombra, filtros, recorte por rosto, remoção de fundo |
 | Modelo de segmentos e mapeamento saída→fonte | **Aproveitado e ampliado** | Mesma matemática base, com *speed ramp* e trilhas |
 | Undo por *snapshot* | **Reescrito** | Histórico cobre o estado de edição inteiro |
-| Mixagem com `OfflineAudioContext` e sons de clique sintetizados | **Modificado** | Presets de síntese com atribuição; trilhas de música, áudio do sistema, *ducking* e fades |
+| Mixagem com `OfflineAudioContext` e sons de clique (sintetizados e amostras CC0) | **Modificado** | Presets de síntese com atribuição; trilhas de música, áudio do sistema, *ducking* e fades |
 | Exportação JPEG por IPC | **Reescrito** | Janela de renderização oculta, decodificação WebCodecs, RGBA bruto direto para o FFmpeg |
 | Detecção de encoder | **Reescrito** | Teste real de inicialização e codificação para cada encoder, com motivo da falha |
 | Workflow de release | **Reescrito** | `electron-builder` chamado direto, com testes no CI |

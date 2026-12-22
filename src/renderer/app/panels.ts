@@ -4,7 +4,8 @@
  * changes in the video; choice controls describe the option that is selected.
  */
 import type { Section } from './controls';
-import { h } from './ui';
+import { h, btn } from './ui';
+import { playClickNow } from '../audio/clicks';
 import type { EditState } from '@shared/project';
 import { CURSOR_STYLES, applyCursorStyle, matchCursorStyle } from '@core/cursor/styles';
 
@@ -154,7 +155,7 @@ function clickSection(title: string, key: 'clickLeft' | 'clickRight' | 'clickMid
     title, collapsed, intro: `O efeito que aparece no vídeo quando você clica com o ${title.toLowerCase()}.`, controls: [
       { kind: 'select', path: `cursor.${key}.effect`, label: 'Efeito', options: CLICK_EFFECTS, describe: CLICK_DESCRIBE },
       { kind: 'color', path: `cursor.${key}.color`, label: 'Cor', when: (s: S) => s.cursor[key].effect !== 'none' },
-      { kind: 'slider', path: `cursor.${key}.size`, label: 'Tamanho', min: 10, max: 200, step: 1, hint: 'Até onde o efeito cresce.', when: (s: S) => s.cursor[key].effect !== 'none' },
+      { kind: 'slider', path: `cursor.${key}.size`, label: 'Tamanho', min: 10, max: 200, step: 1, scale: 100, unit: '%', hint: 'Até onde o efeito cresce. 100% = padrão.', when: (s: S) => s.cursor[key].effect !== 'none' },
       { kind: 'slider', path: `cursor.${key}.duration`, label: 'Duração', min: 0.1, max: 1.5, step: 0.05, unit: 's', hint: 'Quanto tempo o efeito fica na tela.', when: (s: S) => s.cursor[key].effect !== 'none' },
     ],
   };
@@ -165,13 +166,15 @@ export const CLICKS: Section[] = [
   clickSection('Botão direito', 'clickRight', true),
   clickSection('Botão do meio', 'clickMiddle', true),
   {
-    title: 'Som de clique', intro: 'Um som curto em cada clique, gerado pelo app (não usa o som gravado).', toggle: 'cursor.sound.enabled', controls: [
-      { kind: 'select', path: 'cursor.sound.preset', label: 'Som', options: [['soft', 'Suave'], ['mechanical', 'Mecânico'], ['tactile', 'Tátil'], ['pop', 'Pop']], describe: {
+    title: 'Som de clique', intro: 'Um som curto em cada clique, colocado pelo app (não usa o som gravado). Escolha um para ouvir.', toggle: 'cursor.sound.enabled', controls: [
+      { kind: 'select', path: 'cursor.sound.preset', label: 'Som', options: [['soft', 'Suave'], ['pop', 'Pop'], ['mouse', 'Mouse'], ['mouseSoft', 'Mouse silencioso'], ['trackpad', 'Trackpad']], onpick: (s: S) => playClickNow(s.cursor.sound.preset, s.cursor.sound.volume), describe: {
         soft: 'Um toque baixo e abafado.',
-        mechanical: 'Clique de mouse de verdade, mais estalado.',
-        tactile: 'Seco e curto, como um trackpad.',
         pop: 'Um “pop” leve e agudo.',
+        mouse: 'Clique natural de mouse: aperta e solta.',
+        mouseSoft: 'O mesmo clique de mouse, mais baixo e macio.',
+        trackpad: 'Curto e discreto, no estilo do clique de um trackpad de notebook.',
       } },
+      { kind: 'custom', label: 'Testar', render: (b) => btn('Ouvir', { icon: 'play', cls: 'sm', onclick: () => { const c = (b.state() as S).cursor.sound; playClickNow(c.preset, c.volume); } }) },
       { kind: 'slider', path: 'cursor.sound.volume', label: 'Volume', min: 0, max: 100, step: 1, scale: 100, unit: '%' },
     ],
   },
@@ -263,7 +266,7 @@ export const WEBCAM: Section[] = [
         none: 'Mostra o fundo como foi gravado.',
         blur: 'Desfoca o fundo e deixa você nítido, como o modo retrato.',
         color: 'Troca o fundo por uma cor.',
-        remove: 'Remove o fundo: só você aparece, por cima da gravação.',
+        remove: 'Remove o fundo: só você aparece, por cima da gravação, sem a borda e a sombra da bolha.',
       } },
       { kind: 'slider', path: 'webcam.background.blur', label: 'Desfoque', min: 2, max: 40, step: 1, when: (s: S) => s.webcam.background.mode === 'blur' },
       { kind: 'color', path: 'webcam.background.color', label: 'Cor', when: (s: S) => s.webcam.background.mode === 'color' },

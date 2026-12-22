@@ -86,7 +86,7 @@ async function run(job: ExportJob): Promise<void> {
   let music: Parameters<typeof buildAudioGraph>[0]['music'];
   if (job.media.music && job.edit.audio.music.enabled) {
     audioFiles.push({ path: job.media.music, loop: job.edit.audio.music.loop });
-    music = { inputIndex: audioFiles.length, settings: job.edit.audio.music };
+    music = { inputIndex: audioFiles.length, settings: { ...job.edit.audio.music, offset: job.edit.audio.music.offset + r0 } };
   }
   let clicks: { inputIndex: number; volume: number } | undefined;
   let clickWav: string | null = null;

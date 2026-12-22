@@ -17,11 +17,11 @@ Cada um tem um cabeçalho dizendo de onde veio a ideia ou o código e o que mudo
 | `src/main/capture/targets.ts` | retângulo de janela via DWM | mapeamento DIP → pixels físicos, saídas DXGI, recorte à área de trabalho |
 | `src/main/ffmpeg/path.ts` | uso do `ffmpeg-static` com caminho `asar.unpacked` | ordem caminho próprio → incluído → PATH, com versão |
 | `src/renderer/render/compositor.ts` | ideias de layout de `editor.js` (drawFrame/drawWebcamBubble): cartão com margem, cantos e sombra sobre o fundo; cursor redesenhado sobre a captura sem cursor; bolha da webcam | reescrito como função pura `renderFrame(cena, t)` usada pela prévia e pela exportação; tamanhos independentes de resolução; formas de cursor, efeitos de clique e estilos de webcam novos |
-| `src/renderer/audio/clicks.ts` | sons de clique sintetizados em `audio.js` | sons determinísticos, renderização da faixa para a exportação |
+| `src/renderer/audio/clicks.ts` | sons de clique sintetizados em `audio.js` | sons determinísticos, amostras CC0, renderização da faixa para a exportação |
 
 ## O que **não** foi reaproveitado
 
-- Os papéis de parede de fundo e o `mouseclick.mp3` do repositório de referência não foram copiados (origem/licença incerta). Os sons de clique do Smoove são sintetizados.
+- Os papéis de parede de fundo e o `mouseclick.mp3` do repositório de referência não foram copiados (origem/licença incerta). Os sons de clique Suave e Pop são sintetizados; Mouse, Mouse silencioso e Trackpad são amostras CC0 (veja [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - A interface, o editor, a linha do tempo, o solver de câmera, a detecção de voz, o rastreamento de rosto, o pipeline de exportação via WebCodecs e o teste de encoders foram escritos do zero.
 
 Todo o restante do código em `src/` é original deste projeto.

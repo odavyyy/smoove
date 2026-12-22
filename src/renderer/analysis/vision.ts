@@ -56,15 +56,19 @@ export async function createSegmenter(a: VisionAssets): Promise<{ segmenter: Ima
 export class MaskMaker {
   private canvas: OffscreenCanvas | null = null;
   private lastTs = -1;
+  private lastFrame = NaN;
   constructor(private seg: ImageSegmenter) {}
 
   mask(frame: TexImageSource, timestampMs: number): OffscreenCanvas | null {
+    // 30 fps camera in a 60 fps video: the same camera frame comes twice, reuse its mask
+    const id = frame instanceof VideoFrame ? frame.timestamp : NaN;
+    if (this.canvas && id === this.lastFrame) return this.canvas;
     // MediaPipe requires strictly increasing timestamps in VIDEO mode
     const ts = timestampMs <= this.lastTs ? this.lastTs + 1 : timestampMs;
     this.lastTs = ts;
     const res = this.seg.segmentForVideo(frame, ts);
     const m = res.confidenceMasks?.[0];
-    if (!m) { res.close(); return null; }
+    if (!m) { res.close(); this.lastFrame = NaN; return null; }
     const w = m.width; const h = m.height;
     const data = m.getAsFloat32Array();
     if (!this.canvas || this.canvas.width !== w || this.canvas.height !== h) this.canvas = new OffscreenCanvas(w, h);
@@ -77,6 +81,9 @@ export class MaskMaker {
     }
     ctx.putImageData(img, 0, 0);
     res.close();
+    this.lastFrame = id;
     return this.canvas;
   }
+
+  close(): void { this.seg.close(); }
 }
