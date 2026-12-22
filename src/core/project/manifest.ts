@@ -1,6 +1,7 @@
 /** Manifest validation, defaults back-fill and schema migration. */
 import { PROJECT_SCHEMA, type EditState, type ProjectManifest } from '@shared/project';
 import { defaultEditState } from '@shared/defaults';
+import { readAnnotations } from '../annotations';
 
 export type DeepPartial<T> = { [K in keyof T]?: T[K] extends Array<infer U> ? U[] : T[K] extends object ? DeepPartial<T[K]> : T[K] };
 
@@ -58,6 +59,7 @@ export function normalizeManifest(raw: unknown): ProjectManifest {
   // schema 0 → 1: older drafts had no `edit` block (nothing else to migrate yet)
   const edit = deepMerge<EditState>(defaultEditState(duration), migrateLook(raw.edit ?? {}));
   if (!edit.segments.length) edit.segments = defaultEditState(duration).segments;
+  edit.annotations = readAnnotations(edit.annotations, duration);
   const m = raw as unknown as ProjectManifest;
   return { ...m, schema: PROJECT_SCHEMA, edit };
 }

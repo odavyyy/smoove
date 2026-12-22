@@ -8,8 +8,10 @@ const track = (enabled: boolean, volume = 1): AudioTrackSettings => ({ enabled, 
 export function defaultEditState(duration: number): EditState {
   return {
     segments: [{ id: 'seg-0', srcStart: 0, srcEnd: duration, speed: 1 }],
+    annotations: [],
     canvas: {
       aspect: 'auto',
+      fit: 'contain',
       customAspect: { w: 16, h: 9 },
       background: { kind: 'mesh', colors: ['#0B3D3A', '#1C2A55', '#7CF2C2'], angle: 135, blur: 0 },
       padding: 6,

@@ -1,20 +1,22 @@
 /**
  * Export worker (hidden window). Decodes source frames with WebCodecs, renders
  * each output frame with the same renderFrame() as the editor preview, and
- * streams raw RGBA to FFmpeg's stdin. Runs in its own renderer process, so the
- * UI stays responsive during long exports.
+ * streams raw frames to FFmpeg's stdin: NV12 converted on the GPU when possible
+ * (see nv12.ts), RGBA otherwise. Runs in its own renderer process, so the UI
+ * stays responsive during long exports.
  */
 import type { ExportJob, ExportProgress } from '@shared/ipc';
 import type { WorkerApi } from '../../preload/worker';
 import { buildScene } from '../render/scene';
 import { renderFrame, renderCursorLayer, webcamTimeFor, registerCursorImage } from '../render/compositor';
 import { Mp4FrameSource } from '../media/mp4source';
-import { outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
+import { clipToOutput, outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
 import { buildAudioGraph, speechToOutput, type MixStream } from '@core/audio/mixgraph';
-import { buildExportArgs, type AudioFileInput } from '@core/export/job';
+import { acceptsNv12, buildExportArgs, type AudioFileInput } from '@core/export/job';
 import { encoderInfo } from '@core/export/encoders';
 import { renderClickTrack, encodeWav } from '../audio/clicks';
 import { createSegmenter, MaskMaker } from '../analysis/vision';
+import { GpuReadbackError, Nv12Readback } from './nv12';
 
 const api = (window as unknown as { smooveWorker: WorkerApi }).smooveWorker;
 let cancelled = false;
@@ -33,7 +35,7 @@ async function loadImages(urls: string[]): Promise<Map<string, ImageBitmap>> {
   return m;
 }
 
-async function run(job: ExportJob): Promise<void> {
+async function run(job: ExportJob, tryGpu = !api.noGpuReadback): Promise<void> {
   cancelled = false;
   const t0 = performance.now();
   const s = job.settings;
@@ -75,7 +77,7 @@ async function run(job: ExportJob): Promise<void> {
   const streams: MixStream[] = [];
   const rec = job.project.manifest.recording;
   // the range export trims the timeline to [r0, r1] by building a sub-edit
-  const subSegs = job.range ? clipSegments(segs, r0, r1) : segs;
+  const subSegs = job.range ? clipToOutput(segs, r0, r1) : segs;
   const addStream = (path: string | undefined, stream: typeof rec.mic, settings: typeof job.edit.audio.mic, label: string) => {
     if (!path || !stream || !settings.enabled) return;
     audioFiles.push({ path });
@@ -85,8 +87,8 @@ async function run(job: ExportJob): Promise<void> {
   addStream(job.media.system, rec.system, job.edit.audio.system, 'system');
   let music: Parameters<typeof buildAudioGraph>[0]['music'];
   if (job.media.music && job.edit.audio.music.enabled) {
-    audioFiles.push({ path: job.media.music, loop: job.edit.audio.music.loop });
-    music = { inputIndex: audioFiles.length, settings: { ...job.edit.audio.music, offset: job.edit.audio.music.offset + r0 } };
+    audioFiles.push({ path: job.media.music });
+    music = { inputIndex: audioFiles.length, settings: job.edit.audio.music, skip: r0 };
   }
   let clicks: { inputIndex: number; volume: number } | undefined;
   let clickWav: string | null = null;
@@ -103,7 +105,17 @@ async function run(job: ExportJob): Promise<void> {
   const speechOut = job.project.vad ? speechToOutput(subSegs, job.project.vad.segments) : undefined;
   const graph = s.container === 'gif' || alpha ? null : buildAudioGraph({ screen: rec.screen, segments: subSegs, streams, music, clicks, speechOut, sampleRate: s.audio.sampleRate });
 
-  const args = buildExportArgs({ settings: s, encoder: enc, width: W, height: H, fps, duration: total, outPath: job.outPath, audioFiles: graph ? audioFiles : [], audioGraph: graph, appName: job.appName });
+  const graphFile = graph ? `${job.tmpDir}/graph-${job.jobId}.txt` : undefined;
+  if (graphFile) api.writeFile(graphFile, new TextEncoder().encode(graph!.filter).buffer as ArrayBuffer);
+  const removeTemp = () => { for (const f of [clickWav, graphFile]) if (f) api.removeFile(f); };
+
+  let gpu: Nv12Readback | null = null;
+  if (tryGpu && acceptsNv12(s, enc)) {
+    try { gpu = await Nv12Readback.create(W, H); } catch (e) { api.send('log', `gpu readback unavailable: ${(e as Error).message}`); }
+  }
+  api.send('log', `frames: ${gpu ? 'nv12 (gpu)' : 'rgba'}`);
+
+  const args = buildExportArgs({ settings: s, encoder: enc, width: W, height: H, fps, duration: total, outPath: job.outPath, audioFiles: graph ? audioFiles : [], audioGraph: graph, graphFile, input: gpu ? 'nv12' : 'rgba', appName: job.appName });
   api.send('log', `ffmpeg ${args.join(' ')}`);
   const ff = api.spawnEncoder(job.ffmpeg, args);
   currentKill = () => ff.kill();
@@ -114,11 +126,14 @@ async function run(job: ExportJob): Promise<void> {
   const { scene } = buildScene(job.project, job.edit, W, H);
   const canvas = new OffscreenCanvas(W, H);
   const ctx = canvas.getContext('2d', { alpha })!;
+  let retry = false;
   let lastReport = 0;
   const renderStart = performance.now();
   // per-stage wall time (ms), reported with the final progress for benchmarks
   const st = { decode: 0, mask: 0, compose: 0, readback: 0, pipe: 0 };
   let tm = 0;
+  // with RGBA, the frame before may still be going down the pipe while this one is drawn
+  let writing: Promise<void> = Promise.resolve();
   const lap = (k: keyof typeof st) => { const n = performance.now(); st[k] += n - tm; tm = n; };
   try {
     for (let f = 0; f < totalFrames; f++) {
@@ -143,10 +158,18 @@ async function run(job: ExportJob): Promise<void> {
         webcamMask: mask, images,
       });
       lap('compose');
-      const img = ctx.getImageData(0, 0, W, H);
-      lap('readback');
-      await ff.write(new Uint8Array(img.data.buffer));
-      lap('pipe');
+      if (gpu) {
+        // waits only when the GPU or FFmpeg is a few frames behind
+        await gpu.push(canvas, (nv12) => ff.write(nv12));
+        lap('readback');
+      } else {
+        const img = ctx.getImageData(0, 0, W, H);
+        lap('readback');
+        await writing;
+        writing = ff.write(new Uint8Array(img.data.buffer));
+        writing.catch(() => { /* reported by the next await */ });
+        lap('pipe');
+      }
       const now = performance.now();
       if (now - lastReport > 250 || f === totalFrames - 1) {
         lastReport = now;
@@ -154,27 +177,38 @@ async function run(job: ExportJob): Promise<void> {
         progress({ phase: 'rendering', frame: f + 1, renderFps: rf, encodeFps: encInfo.fps, speed: encInfo.speed, bytes: encInfo.bytes, etaSec: (totalFrames - f - 1) / Math.max(0.01, rf) });
       }
     }
+    tm = performance.now();
+    if (!cancelled) await (gpu ? gpu.flush() : writing);
+    lap('pipe');
   } catch (e) {
     ff.kill();
-    throw e;
+    removeTemp();
+    if (cancelled) { /* the killed FFmpeg broke the pipe: handled below */ }
+    else if (e instanceof GpuReadbackError) {
+      api.send('log', `gpu readback failed, starting over with rgba: ${e.message}`);
+      await ff.end();
+      retry = true;
+    } else throw e;
   } finally {
+    gpu?.close();
     screen.close();
     webcam?.close();
     await api.closeFiles();
   }
 
+  if (retry && !cancelled) return run(job, false);
   if (cancelled) {
     ff.kill();
     await ff.end();
     api.removeFile(job.outPath);
-    if (clickWav) api.removeFile(clickWav);
+    removeTemp();
     progress({ phase: 'cancelled' });
     return;
   }
   progress({ phase: 'finalizing', frame: totalFrames });
   const res = await ff.end();
   if (res.stderr.trim()) api.send('log', `ffmpeg stderr (${job.outPath.split(/[\\/]/).pop()}, código ${res.code}): ${res.stderr.slice(-3000)}`);
-  if (clickWav) api.removeFile(clickWav);
+  removeTemp();
   if (res.code !== 0) {
     api.removeFile(job.outPath);
     throw new Error(`FFmpeg falhou (código ${res.code}): ${res.stderr.trim().split(/\r?\n/).slice(-3).join(' | ')}`);
@@ -182,22 +216,6 @@ async function run(job: ExportJob): Promise<void> {
   progress({ phase: 'done', frame: totalFrames, outPath: job.outPath, bytes: api.exists(job.outPath) ? api.fileSize(job.outPath) : undefined, renderFps: totalFrames / ((performance.now() - renderStart) / 1000), stagesMs: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, v / totalFrames])) });
 }
 
-/** Restrict a segment list to the output range [a, b] (for partial exports). */
-function clipSegments(segs: ExportJob['edit']['segments'], a: number, b: number) {
-  const out: typeof segs = [];
-  let acc = 0;
-  for (const s of segs) {
-    const d = totalOut([s]);
-    const s0 = Math.max(a, acc); const s1 = Math.min(b, acc + d);
-    if (s1 > s0) {
-      const src0 = outputToSource([s], s0 - acc).srcTime;
-      const src1 = outputToSource([s], s1 - acc).srcTime;
-      out.push({ ...s, srcStart: src0, srcEnd: src1, speedEnd: undefined });
-    }
-    acc += d;
-  }
-  return out;
-}
 
 api.onJob((job) => {
   run(job as ExportJob).catch((e: Error) => {

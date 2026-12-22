@@ -104,3 +104,34 @@ describe('camera solver', () => {
     }
   });
 });
+
+describe('camera filling another format (16:9 screen in a 9:16 frame)', () => {
+  const view = { x: 81 / 256, y: 1 };
+  const travel: CursorSample[] = [];
+  for (let t = 0; t <= 10; t += 1 / 60) travel.push({ t, x: W * (0.5 + 0.45 * Math.sin(t * 0.9)), y: H * (0.5 + 0.4 * Math.cos(t)) });
+
+  it('keeps the cursor in view and never shows past the edges', () => {
+    for (const on of [false, true]) {
+      const s = settings((x) => { x.motion.enabled = on; x.motion.zoom = 1.3; });
+      const p = solveCamera(input(s, travel, { view }));
+      let seen = 0;
+      for (const c of travel) {
+        const f = cameraAt(p, c.t);
+        const half = view.x / 2 / f.zoom;
+        expect(f.cx - half).toBeGreaterThan(-1e-6); expect(f.cx + half).toBeLessThan(1 + 1e-6);
+        if (Math.abs(c.x / W - f.cx) <= half) seen++;
+      }
+      expect(seen / travel.length).toBeGreaterThan(0.97);
+    }
+  });
+  it('stays still for small movements and opens where the cursor is', () => {
+    const p = solveCamera(input(settings(), work(0, 10, 1500, 500, 30), { view }));
+    expect(Math.abs(cameraAt(p, 0).cx - 1500 / W)).toBeLessThan(view.x / 2);
+    const xs = [2, 4, 6, 8, 10].map((t) => cameraAt(p, t).cx);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(0.002);
+  });
+  it('does not change anything when the whole screen is visible', () => {
+    const s = settings((x) => { x.motion.enabled = true; });
+    expect(solveCamera(input(s, travel, { view: { x: 1, y: 1 } })).values).toEqual(solveCamera(input(s, travel)).values);
+  });
+});

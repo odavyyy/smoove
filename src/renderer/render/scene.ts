@@ -7,6 +7,7 @@ import type { LoadedProject, EditState } from '@shared/project';
 import { solveCamera, type CameraPath } from '@core/camera/solver';
 import { smoothCursor, type SmoothCursor } from '@core/cursor/smoothing';
 import { solveFraming, type FramingPath } from '@core/webcam/framing';
+import { cardRect } from './compositor';
 
 export interface Scene {
   project: LoadedProject;
@@ -48,9 +49,13 @@ export interface SceneCache {
 export function buildScene(project: LoadedProject, edit: EditState, width: number, height: number, cache?: SceneCache): { scene: Scene; cache: SceneCache } {
   const sc = project.manifest.recording.screen;
   const duration = sc.duration;
-  const cameraKey = JSON.stringify(edit.zoom);
+  // rounded because the preview and the export differ by a fraction of a pixel in shape;
+  // upwards, so the camera never stops with a sliver of nothing at the edge
+  const card = cardRect(edit, width, height, sc.width, sc.height);
+  const view = { x: Math.min(1, Math.ceil((card.w / card.cw) * 500 - 1e-6) / 500), y: Math.min(1, Math.ceil((card.h / card.ch) * 500 - 1e-6) / 500) };
+  const cameraKey = JSON.stringify([edit.zoom, view]);
   const camera = cache && cache.cameraKey === cameraKey ? cache.camera
-    : solveCamera({ duration, width: sc.width, height: sc.height, cursor: project.cursor, clicks: project.clicks, settings: edit.zoom });
+    : solveCamera({ duration, width: sc.width, height: sc.height, cursor: project.cursor, clicks: project.clicks, settings: edit.zoom, view });
   const cursorKey = `${edit.cursor.smoothing}|${edit.cursor.speed}|${edit.cursor.wobble}`;
   const cursor = cache && cache.cursorKey === cursorKey ? cache.cursor : smoothCursor(project.cursor, duration, edit.cursor, sc.height);
   const wc = project.manifest.recording.webcam;

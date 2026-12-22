@@ -18,6 +18,8 @@ export interface EncoderHandle {
 const handles = new Map<string, fsp.FileHandle>();
 
 const api = {
+  /** SMOOVE_NO_GPU_READBACK=1 exports through RGBA + CPU conversion (to compare, or if a driver misbehaves). */
+  noGpuReadback: process.env.SMOOVE_NO_GPU_READBACK === '1',
   onJob(cb: (job: unknown) => void) { ipcRenderer.on('worker:job', (_e, job) => cb(job)); },
   onCancel(cb: () => void) { ipcRenderer.on('worker:cancel', () => cb()); },
   send(channel: 'progress' | 'done' | 'error' | 'log', payload: unknown) { ipcRenderer.send(`worker:${channel}`, payload); },

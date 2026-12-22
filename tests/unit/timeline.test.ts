@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   segOutDur, totalOut, outputToSource, sourceToOutputs, splitAt, localSrcOffset, localOutOffset,
-  removeSegment, moveSegment, setSpeed, speedAt,
+  removeSegment, moveSegment, setSpeed, speedAt, clipToOutput,
 } from '@core/time/timeline';
 import type { Segment } from '@shared/project';
 
@@ -55,5 +55,19 @@ describe('timeline', () => {
     const sp = setSpeed(s, 0, 4);
     expect(sp[0].speed).toBe(4);
     expect(s[0].speed).toBe(1);
+  });
+});
+
+describe('clipToOutput (partial export)', () => {
+  it('keeps the duration and the source times of a ramp cut in the middle', () => {
+    const s = [seg(0, 4), seg(4, 16, 1, 4), seg(16, 20, 2)];
+    const total = totalOut(s);
+    const [a, b] = [5, total - 0.5];
+    const c = clipToOutput(s, a, b);
+    expect(totalOut(c)).toBeCloseTo(b - a, 6);
+    for (let t = 0; t < b - a; t += 0.21) expect(outputToSource(c, t).srcTime).toBeCloseTo(outputToSource(s, a + t).srcTime, 6);
+  });
+  it('drops segments outside the range', () => {
+    expect(clipToOutput([seg(0, 4), seg(4, 8)], 1, 3)).toEqual([{ ...seg(1, 3), id: '0' }]);
   });
 });

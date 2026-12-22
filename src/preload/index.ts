@@ -83,7 +83,14 @@ const api = {
   },
   /** Main-process epoch clock (ms), synchronous so round-trip is minimal. */
   clockNow: () => ipcRenderer.sendSync('clock:now') as number,
-  analysis: { pcm: (dir: string, rel: string) => inv<ArrayBuffer>('analysis:pcm', dir, rel) },
+  analysis: {
+    pcm: (dir: string, rel: string) => inv<ArrayBuffer>('analysis:pcm', dir, rel),
+    /** Loudest sample (0..255) of every 10 ms. */
+    peaks: (dir: string, rel: string) => inv<Uint8Array>('analysis:peaks', dir, rel),
+    /** When the recorded screen changed; saved with the project. */
+    screen: (dir: string) => inv<Array<{ start: number; end: number }>>('analysis:screen', dir),
+    onScreenProgress: (cb: (f: number) => void) => on('analysis:screenProgress', cb),
+  },
   presets: {
     list: () => inv<Preset[]>('presets:list'),
     save: (p: Preset) => inv<Preset>('presets:save', p),

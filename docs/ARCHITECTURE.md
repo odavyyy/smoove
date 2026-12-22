@@ -13,7 +13,7 @@
 1. Captura original   FFmpeg (ddagrab/gdigrab) + MediaRecorder + uiohook  →  projeto/media, projeto/tracks
 2. Prévia processada  renderer do editor: <video> + renderFrame() em Canvas 2D, em tempo real
 3. Composição final   janela oculta de render: WebCodecs decodifica quadro a quadro + renderFrame()
-4. Exportação         RGBA bruto → stdin do FFmpeg → encoder testado (NVENC/AMF/QSV/x264/…)
+4. Exportação         NV12 (convertido na GPU) ou RGBA bruto → stdin do FFmpeg → encoder testado (NVENC/AMF/QSV/x264/…)
 ```
 
 A prévia ao vivo durante a gravação é opcional, roda numa janela HUD separada e não toca no processo de captura.
@@ -35,7 +35,8 @@ A prévia ao vivo durante a gravação é opcional, roda numa janela HUD separad
 src/shared/     branding.ts, project.ts (tipos), defaults.ts, ipc.ts (contrato)
 src/core/       TypeScript puro, sem DOM nem Node, testado com Vitest
   math/         easing.ts, spring.ts, track.ts (trilhas amostradas)
-  time/         timeline.ts (segmentos, velocidade, rampas, mapeamentos), clock.ts (época ↔ tempo de mídia)
+  annotations.ts (texto, seta, caixa, destaque, ocultar: tempo da fonte + coordenadas da tela)
+  time/         timeline.ts (segmentos, velocidade, rampas, mapeamentos), clock.ts (época ↔ tempo de mídia), autocut.ts (pausas)
   camera/       solver.ts (zoom por movimento, clique, inatividade e manual)
   cursor/       smoothing.ts (suavização determinística, cliques)
   webcam/       framing.ts (rosto + voz → recorte suavizado)
@@ -44,6 +45,7 @@ src/core/       TypeScript puro, sem DOM nem Node, testado com Vitest
   project/      manifest.ts (validação/mescla), presets.ts
   capture/      tracks.ts (eventos brutos → trilhas de cursor e cliques)
 src/main/       index.ts (janelas, IPC, atalhos, permissões, bloqueio de rede), settings.ts, protocol.ts, logger.ts,
+                analysis.ts (picos do áudio e mudanças na tela, pelo FFmpeg),
                 updater.ts (busca/baixa/confere atualizações numa sessão de rede própria, só GitHub por HTTPS)
 src/core/update release.ts (regras puras: versão, arquivo certo para cada tipo de instalação, SHA256SUMS)
   ffmpeg/       path.ts, probe.ts, run.ts
@@ -53,12 +55,13 @@ src/core/update release.ts (regras puras: versão, arquivo certo para cada tipo 
 src/preload/    index.ts (API da UI), worker.ts (API do encoder para a janela de render)
 src/renderer/
   app/          main.ts, store.ts (estado + desfazer), controls.ts + panels.ts (inspetor por esquema),
-                player.ts (prévia), timeline.ts, capture.ts (webcam/mic/sistema), views/
-  render/       scene.ts, compositor.ts (renderFrame compartilhado pela prévia e pela exportação)
+                player.ts (prévia), stage.ts (arrastar na prévia), cuts.ts, notes.ts, timeline.ts, capture.ts (webcam/mic/sistema), views/
+  render/       scene.ts, compositor.ts (renderFrame compartilhado pela prévia e pela exportação), annotations.ts
   media/        mp4source.ts (mp4box + WebCodecs, quadro exato)
   analysis/     vision.ts (MediaPipe), run.ts, vad.worker.ts
   audio/        clicks.ts
-  worker/ hud/ overlay/
+  worker/       main.ts (exportação), nv12.ts (RGBA → NV12 e leitura por WebGPU)
+  hud/ overlay/
 ```
 
 ## Formato do projeto
@@ -74,6 +77,7 @@ src/renderer/
   tracks/clicks.json    [{t,x,y,button,dur}]
   tracks/face.json      gerado pela análise
   tracks/vad.json       gerado pela análise
+  tracks/activity.json  quando a tela mudou (gerado pela aba Cortes)
 ```
 
 ### Sincronização
@@ -96,6 +100,7 @@ Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`
    - Como a análise é offline, o solver pode **antecipar** o movimento (*lookahead*).
 2. **Suavização**: mola criticamente amortecida com passo fixo e velocidades distintas para aproximar e afastar. Keyframes manuais usam a curva escolhida, sem mola.
 3. **Bordas**: limitar ao quadro, livre (mostra o fundo) ou elástico.
+4. **Preencher**: quando a gravação enche um formato diferente, só uma parte da tela cabe por vez. O repouso da câmera deixa de ser o centro e passa a seguir o cursor, com zona morta de 30% e 0,35 s de antecipação.
 
 ## Exportação
 
@@ -111,8 +116,8 @@ Tempo do projeto = tempo de mídia da tela. Para alinhar a webcam a um tempo `t`
 | Captura (ddagrab) e codificação NVENC/AMF/QSV | GPU (D3D11 → encoder, sem cópia para a CPU, quando o encoder é de hardware) |
 | Decodificação do vídeo fonte na exportação | GPU via WebCodecs, quando o Chromium oferece decodificador de hardware |
 | Composição Canvas 2D (transformações, recorte, sombra, desenho de vídeo) | GPU (Skia/Chromium), desde que o canvas **não** use `willReadFrequently` (isso força software; medido: 25 ms → 0,3 ms por quadro em 1080p, ver BENCHMARKS.md). Sem GPU disponível, o Chromium cai para software sozinho |
-| Leitura do quadro composto (`getImageData`) | **Cópia GPU → CPU obrigatória** para alimentar o FFmpeg (≈6 ms/quadro em 1080p na máquina de teste; hoje é a etapa mais cara) |
-| Conversão RGBA → YUV antes do encoder | **CPU** (swscale do FFmpeg), mesmo quando o encoder é de hardware |
+| Conversão RGBA → NV12 (BT.709) e leitura do quadro | GPU (WebGPU) com quatro quadros em voo: a cópia para a CPU continua existindo, mas é menor e não trava a composição. Vale para H.264, HEVC, AV1 e VP9 em 8 bits |
+| Caminho alternativo (sem WebGPU, ProRes, GIF, 10 bits, transparente) | `getImageData` + conversão na **CPU** (swscale do FFmpeg). `SMOOVE_NO_GPU_READBACK=1` força esse caminho |
 | Captura com encoder de CPU (libx264) | ddagrab na GPU + `hwdownload` para a CPU |
 | Detecção facial e segmentação | GPU (WebGL delegate) quando disponível, senão CPU (WASM) |
 | VAD e mixagem de áudio | CPU (são baratos) |
@@ -128,7 +133,7 @@ Como cada diretriz está no código hoje:
 | Diretriz | Estado | Onde |
 |---|---|---|
 | Exportar sem seek/JPEG/mjpeg; decodificar com WebCodecs; quadros crus ao FFmpeg | **Feito.** `VideoDecoder` + mp4box, quadro exato; RGBA bruto no stdin do FFmpeg | `renderer/media/mp4source.ts`, `renderer/worker/main.ts` |
-| Compor em WebGL/WebGPU num worker | **Adiado, com medição.** A composição em Canvas 2D já roda na GPU e custa 0,3 ms/quadro em 1080p. O custo está na leitura GPU→CPU (≈6 ms) e no RGBA→YUV na CPU. Trocar para WebGL não muda isso. O próximo passo útil é converter para NV12 na GPU ou codificar com `VideoEncoder` do WebCodecs | `docs/BENCHMARKS.md` |
+| Compor em WebGL/WebGPU num worker | **Composição: adiado, com medição** (Canvas 2D já roda na GPU). **Conversão e leitura: feito** em WebGPU, que era onde estava o custo. O próximo passo possível é codificar com `VideoEncoder` do WebCodecs | `docs/BENCHMARKS.md` |
 | Encoder testado de verdade, com fallback explicado | **Feito**, inclusive AMF (`h264_amf`, `hevc_amf`, `av1_amf`), mas **AMF ainda não foi testado em hardware AMD**. O relatório de diagnóstico serve para isso | `main/ffmpeg/probe.ts`, `main/diagnostics.ts` |
 | gdigrab só como fallback | **Feito.** A captura principal é Desktop Duplication (`ddagrab`) → NVENC sem cópia | `main/capture/screen.ts` |
 | Captura abstrata para trocar sem reescrever | **Feito.** `CaptureBackend`; a sessão não sabe qual implementação usa | `main/capture/backend.ts` |

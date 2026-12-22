@@ -33,6 +33,8 @@ export interface SolverInput {
   cursor: readonly CursorSample[];
   clicks: readonly ClickEvent[];
   settings: ZoomSettings;
+  /** Part of the screen visible at zoom 1 on each axis; below 1 when the recording fills another format. */
+  view?: { x: number; y: number };
 }
 
 interface Target { zoom: number; cx: number; cy: number; source: CameraSource }
@@ -66,8 +68,8 @@ export function resampleCursor(
 }
 
 /** Clamp a center so a viewport of zoom z stays inside the frame. */
-export function clampCenter(c: number, zoom: number, edges: ZoomSettings['edges']): number {
-  const half = 0.5 / Math.max(1, zoom);
+export function clampCenter(c: number, zoom: number, edges: ZoomSettings['edges'], view = 1): number {
+  const half = (0.5 * view) / Math.max(1, zoom);
   if (edges === 'free') return c;
   if (edges === 'clamp') return clamp(c, half, 1 - half);
   // elastic: allow up to 8% of the viewport past the edge, softly
@@ -103,6 +105,23 @@ export function keyframeWeight(k: ZoomKeyframe, t: number): number {
   return tout > 0 ? 1 - ease(k.easing, (t - (k.t + k.duration)) / tout) : 0;
 }
 
+/**
+ * Where the camera rests on one axis at zoom 1. The whole axis is visible: the
+ * middle. Otherwise it follows the cursor, moving only when it gets near the
+ * edge of the view and a little ahead of time.
+ */
+function restCenter(p: Float64Array, view: number, has: boolean, look: number): Float64Array {
+  const out = new Float64Array(p.length).fill(0.5);
+  if (view >= 0.999 || !has) return out;
+  let c = p[0];
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i]; const b = p[Math.min(p.length - 1, i + look)];
+    c = containRange(c, Math.min(a, b), Math.max(a, b), 1 / view, 0.3);
+    out[i] = c;
+  }
+  return out;
+}
+
 export function solveCamera(input: SolverInput): CameraPath {
   const { settings: s, duration } = input;
   const rate = CAMERA_RATE;
@@ -110,6 +129,11 @@ export function solveCamera(input: SolverInput): CameraPath {
   const n = Math.max(2, Math.ceil(Math.max(0, duration) * rate) + 1);
   const cur = resampleCursor(input.cursor, input.width, input.height, n, rate);
   const maxZ = Math.max(1, s.maxZoom);
+  const vx = clamp(input.view?.x ?? 1, 0.01, 1);
+  const vy = clamp(input.view?.y ?? 1, 0.01, 1);
+  const lookN = Math.round(0.35 * rate);
+  const restX = restCenter(cur.x, vx, cur.has, lookN);
+  const restY = restCenter(cur.y, vy, cur.has, lookN);
 
   // --- per-sample movement + idle time -----------------------------------
   const moving = new Uint8Array(n);
@@ -133,7 +157,7 @@ export function solveCamera(input: SolverInput): CameraPath {
     let cx = 0.5;
     let cy = 0.5;
     for (let i = 0; i < n; i++) {
-      if (!(s.enabled && m.enabled && cur.has)) { motion[i] = { zoom: 1, cx: 0.5, cy: 0.5, source: 'neutral' }; continue; }
+      if (!(s.enabled && m.enabled && cur.has)) { motion[i] = { zoom: 1, cx: restX[i], cy: restY[i], source: 'neutral' }; continue; }
       const hiI = Math.min(n - 1, i + look);
       const loI = Math.max(0, hiI - win);
       let minX = 1; let maxX = 0; let minY = 1; let maxY = 0; let path = 0;
@@ -143,8 +167,7 @@ export function solveCamera(input: SolverInput): CameraPath {
         if (py < minY) minY = py; if (py > maxY) maxY = py;
         if (k > loI) path += Math.hypot(px - cur.x[k - 1], py - cur.y[k - 1]);
       }
-      const view = 1 / z;
-      const fits = maxX - minX <= view * 0.8 && maxY - minY <= view * 0.8;
+      const fits = maxX - minX <= (vx / z) * 0.8 && maxY - minY <= (vy / z) * 0.8;
       const active = path > MOVE_EPS * 4;
       if (fits && active) { fitTime += dt; spreadTime = 0; } else if (!fits) { spreadTime += dt; fitTime = 0; }
       if (state === 'out' && fits && active && fitTime >= m.dwell) {
@@ -155,11 +178,11 @@ export function solveCamera(input: SolverInput): CameraPath {
         state = 'out';
       }
       if (state === 'in') {
-        cx = containRange(cx, minX, maxX, z, m.minMove);
-        cy = containRange(cy, minY, maxY, z, m.minMove);
+        cx = containRange(cx, minX, maxX, z / vx, m.minMove);
+        cy = containRange(cy, minY, maxY, z / vy, m.minMove);
         motion[i] = { zoom: z, cx, cy, source: 'motion' };
       } else {
-        motion[i] = { zoom: 1, cx: 0.5, cy: 0.5, source: 'neutral' };
+        motion[i] = { zoom: 1, cx: restX[i], cy: restY[i], source: 'neutral' };
       }
     }
   }
@@ -194,7 +217,7 @@ export function solveCamera(input: SolverInput): CameraPath {
       switch (s.idle.action) {
         case 'zoomIn': t = { zoom: clamp(s.idle.zoom, 1, maxZ), cx: cur.x[i], cy: cur.y[i], source: 'idle' }; break;
         case 'hold': t = { ...prev, source: prev.zoom > 1.001 ? 'idle' : prev.source }; break;
-        case 'reset': t = { zoom: 1, cx: 0.5, cy: 0.5, source: 'idle' }; break;
+        case 'reset': t = { zoom: 1, cx: restX[i], cy: restY[i], source: 'idle' }; break;
         case 'freeze': frozen = frozen ?? { ...prev }; t = { ...frozen, source: 'idle' }; break;
       }
     } else {
@@ -207,8 +230,8 @@ export function solveCamera(input: SolverInput): CameraPath {
   // --- spring smoothing (log-zoom, fixed step) ----------------------------
   const values: Array<[number, number, number]> = new Array(n);
   let zS: SpringState = { x: 0, v: 0 }; // log zoom
-  let xS: SpringState = { x: 0.5, v: 0 };
-  let yS: SpringState = { x: 0.5, v: 0 };
+  let xS: SpringState = { x: clampCenter(restX[0], 1, s.edges, vx), v: 0 };
+  let yS: SpringState = { x: clampCenter(restY[0], 1, s.edges, vy), v: 0 };
   const panDamp = 1 - clamp(s.motion.smoothing, 0, 0.95) * 0.6;
   for (let i = 0; i < n; i++) {
     const tg = targets[i];
@@ -218,8 +241,8 @@ export function solveCamera(input: SolverInput): CameraPath {
     zS = springStep(zS, lz, Math.max(0.05, fz), dt);
     const zNow = Math.exp(zS.x);
     const fp = Math.max(0.05, Math.max(s.motion.inSpeed, s.motion.outSpeed) * panDamp);
-    const tcx = clampCenter(tg.cx, tg.zoom, s.edges);
-    const tcy = clampCenter(tg.cy, tg.zoom, s.edges);
+    const tcx = clampCenter(tg.cx, tg.zoom, s.edges, vx);
+    const tcy = clampCenter(tg.cy, tg.zoom, s.edges, vy);
     xS = springStep(xS, tcx, fp, dt);
     yS = springStep(yS, tcy, fp, dt);
     values[i] = [xS.x, yS.x, Math.max(1, zNow)];
@@ -242,7 +265,7 @@ export function solveCamera(input: SolverInput): CameraPath {
       const kz = clamp(best.zoom, 1, maxZ);
       const [ax, ay, az] = values[i];
       const z = Math.exp(lerp(Math.log(az), Math.log(kz), bestW));
-      values[i] = [lerp(ax, clampCenter(kx, kz, s.edges), bestW), lerp(ay, clampCenter(ky, kz, s.edges), bestW), z];
+      values[i] = [lerp(ax, clampCenter(kx, kz, s.edges, vx), bestW), lerp(ay, clampCenter(ky, kz, s.edges, vy), bestW), z];
       targets[i] = { ...targets[i], source: bestW > 0.5 ? 'manual' : targets[i].source };
     }
   }
@@ -250,7 +273,7 @@ export function solveCamera(input: SolverInput): CameraPath {
   // final clamp against the *actual* zoom so the frame never shows outside
   for (let i = 0; i < n; i++) {
     const v = values[i];
-    values[i] = [clampCenter(v[0], v[2], s.edges), clampCenter(v[1], v[2], s.edges), v[2]];
+    values[i] = [clampCenter(v[0], v[2], s.edges, vx), clampCenter(v[1], v[2], s.edges, vy), v[2]];
   }
 
   return { t0: 0, rate, values, regions: buildRegions(targets, rate) };

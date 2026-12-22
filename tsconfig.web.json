@@ -8,7 +8,7 @@
       "DOM",
       "DOM.Iterable"
     ],
-    "types": [],
+    "types": ["@webgpu/types"],
     "strict": true,
     "noImplicitOverride": true,
     "esModuleInterop": true,

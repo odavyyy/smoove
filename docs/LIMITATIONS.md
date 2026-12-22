@@ -33,10 +33,14 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 ## Editor e exportação
 
-- **Rampas de velocidade no áudio:** o vídeo acelera de forma contínua, mas o áudio de um trecho com rampa usa a **velocidade média** do trecho. Em rampas longas, voz e imagem podem se afastar um pouco no meio do trecho.
+- **Rampas de velocidade no áudio:** o áudio acompanha a rampa em pedaços de 0,25 s emendados (até 120 por trecho; em rampas com mais de 30 s os pedaços ficam maiores).
+- **Cortes automáticos:** dependem da detecção de voz e de uma análise da tela a 4 quadros por segundo em 320×180. Uma mudança muito pequena na tela, sem voz e sem mouse, pode passar despercebida. Testado com gravação sintética, **não com gravações reais longas**. Confira as marcas na linha do tempo antes de aplicar.
+- **Ocultar (anotações):** a área é fixa na tela gravada. Se a página rolar ou a janela se mover, ela **não acompanha** o conteúdo. Desfocar e pixelar reduzem a área a poucos blocos, mas para senhas e documentos use **Tapar**. O arquivo original, na pasta do projeto, continua com tudo visível.
+- **Anotações na exportação transparente:** não saem; esse modo leva só o cursor e os cliques.
+- **Preencher:** uma tela 16:9 em 9:16 mostra só um terço da largura por vez, ampliado cerca de 1,8× em 1080×1920 a partir de uma tela 1080p. Texto pequeno perde nitidez.
 - **A prévia pode pular quadros** se a decodificação não acompanhar a reprodução. A exportação nunca pula quadros.
 - **O histórico de desfazer** não é salvo: ao fechar o projeto, ele se perde (as edições continuam salvas).
-- **Desempenho da exportação:** na máquina de teste, 1080p roda a cerca de 3,8× o tempo real (ver [BENCHMARKS.md](BENCHMARKS.md)). O gargalo é a cópia de cada quadro da GPU para a CPU (`getImageData`), seguida da conversão RGBA → YUV na CPU pelo FFmpeg. Um caminho todo na GPU (WebCodecs `VideoEncoder`) não foi implementado.
+- **Desempenho da exportação:** na máquina de teste, 1080p30 em H.264 pela NVENC sai a cerca de 5× o tempo real (ver [BENCHMARKS.md](BENCHMARKS.md)). A conversão para NV12 na GPU (WebGPU) só foi verificada numa RTX 5060 Ti; ProRes, GIF, 10 bits e a exportação transparente continuam em RGBA. Um caminho todo na GPU (WebCodecs `VideoEncoder`) não foi implementado.
 - **GIF** é exportado sem áudio, por definição.
 - **ProRes** é codificado na CPU (`prores_ks`).
 - **Cursor com fundo transparente:** o canal de transparência dos arquivos foi conferido com o FFmpeg (ProRes 4444 e WebM VP9). **Os arquivos não foram abertos no DaVinci Resolve, Premiere, After Effects nem no OBS.** No WebM, a transparência só aparece em programas que leem o canal alfa do VP9 (o próprio decodificador VP9 padrão do FFmpeg o ignora). Sai sem áudio e sem som de clique. O cursor fica do tamanho escolhido no editor, relativo a uma tela de 1080 linhas, então numa tela 4K ele sai proporcionalmente maior em pixels.
@@ -59,8 +63,10 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 | Teste | Comando | O que cobre |
 |---|---|---|
-| Unitários (99) | `npm test` | linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
-| Teste real de encoders | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído |
+| Unitários (126) | `npm test` | cortes automáticos, anotações, linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
+| Teste real de encoders e de áudio | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído; grafo de áudio com centenas de cortes, rampas e música, medido no arquivo gerado |
+| Edição | `npx playwright test editing` | pela interface e no arquivo exportado: cortes automáticos, anotações (a área oculta é medida nos quadros), vertical que segue o cursor, arrastar na prévia |
+| GPU × CPU | `npx playwright test gpu-readback` | a exportação pela GPU e pelo caminho antigo mostram a mesma imagem (PSNR) |
 | Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
 | Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |
 | Dispositivos | `npx playwright test devices` | webcam + microfone + áudio do sistema (falsos) pela interface, sincronia, VAD e rosto automáticos |

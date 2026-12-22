@@ -18,6 +18,7 @@ export class Mp4FrameSource {
   hardware: 'unknown' | 'yes' | 'no' = 'unknown';
   private samples: Entry[] = [];      // decode order
   private ptsSorted: number[] = [];   // cts values sorted
+  private indexOfCts = new Map<number, number>(); // cts → decode-order index
   private timescale = 1;
   private config: VideoDecoderConfig | null = null;
   private decoder: VideoDecoder | null = null;
@@ -58,6 +59,7 @@ export class Mp4FrameSource {
     // the picture (e.g. the webcam, x264) would be shown a couple of frames late
     const first = this.samples.reduce((m, s) => Math.min(m, s.cts), Infinity);
     if (Number.isFinite(first)) for (const s of this.samples) s.cts -= first;
+    this.samples.forEach((s, i) => this.indexOfCts.set(s.cts, i));
     this.ptsSorted = this.samples.map((s) => s.cts).sort((a, b) => a - b);
     const last = this.samples.reduce((m, s) => Math.max(m, s.cts + s.duration), 0);
     this.duration = last / this.timescale;
@@ -141,13 +143,13 @@ export class Mp4FrameSource {
     if (this.closed || !this.samples.length) return null;
     const cts = this.targetCts(Math.max(0, t));
     if (this.error) {
-      if (this.fallbackToSoftware(this.samples.findIndex((s) => s.cts === cts))) return this.frameAt(t);
+      if (this.fallbackToSoftware((this.indexOfCts.get(cts) ?? 0))) return this.frameAt(t);
       throw this.error;
     }
     const tsUs = Math.round((cts * 1e6) / this.timescale);
     if (this.current && this.current.timestamp === tsUs) return this.current;
 
-    const idx = this.samples.findIndex((s) => s.cts === cts);
+    const idx = (this.indexOfCts.get(cts) ?? 0);
     const alreadyPast = this.current && this.current.timestamp > tsUs;
     const farAhead = idx - this.nextFeed > 120;
     if (alreadyPast || farAhead || idx < this.nextFeed - 60) {

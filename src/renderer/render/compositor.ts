@@ -15,6 +15,7 @@ import { framingAt } from '@core/webcam/framing';
 import { projectToStream } from '@core/time/clock';
 import { clamp, lerp } from '@core/math/easing';
 import type { Scene } from './scene';
+import { drawAnnotations, type AnnotationView } from './annotations';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 type Img = CanvasImageSource & { width?: number; height?: number };
@@ -60,7 +61,8 @@ function squirclePath(c: Ctx, x: number, y: number, w: number, h: number): void 
   c.closePath();
 }
 
-export interface CardRect { x: number; y: number; w: number; h: number; r: number }
+/** Visible card; cw × ch is the whole recorded screen at zoom 1 (larger than the card when it fills the frame). */
+export interface CardRect { x: number; y: number; w: number; h: number; r: number; cw: number; ch: number }
 
 export function cardRect(edit: EditState, W: number, H: number, srcW: number, srcH: number): CardRect {
   const res = Math.min(W, H) / 1080;
@@ -68,20 +70,34 @@ export function cardRect(edit: EditState, W: number, H: number, srcW: number, sr
   const boxW = Math.max(1, W - pad * 2);
   const boxH = Math.max(1, H - pad * 2);
   const a = srcW > 0 && srcH > 0 ? srcW / srcH : 16 / 9;
+  const r = edit.canvas.radius * res;
+  if (edit.canvas.fit === 'cover' && edit.canvas.aspect !== 'auto') {
+    const cw = Math.max(boxW, boxH * a);
+    return { x: pad, y: pad, w: boxW, h: boxH, r, cw, ch: cw / a };
+  }
   let w = boxW; let h = boxW / a;
   if (h > boxH) { h = boxH; w = boxH * a; }
-  return { x: (W - w) / 2, y: (H - h) / 2, w, h, r: edit.canvas.radius * res };
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h, r, cw: w, ch: h };
+}
+
+/** Where the recorded screen lands on the canvas at source time t. */
+export function screenView(scene: Scene, t: number, sw: number, sh: number): AnnotationView & { card: CardRect; zoom: number } {
+  const card = cardRect(scene.edit, scene.width, scene.height, sw, sh);
+  const cam = cameraAt(scene.camera, t);
+  const dw = card.cw * cam.zoom; const dh = card.ch * cam.zoom;
+  return { card, zoom: cam.zoom, dw, dh, dx: card.x + card.w / 2 - cam.cx * dw, dy: card.y + card.h / 2 - cam.cy * dh, unit: dh / 1080, frame: 1 / (scene.project.manifest.recording.screen.fps || 30) };
 }
 
 // ---------------------------------------------------------------------------
-// background (cached per size + settings)
+// background + the card's shadow (cached per size + settings: neither changes
+// during the video, and a large blurred shadow is the most expensive thing to draw)
 // ---------------------------------------------------------------------------
 let bgCache: { key: string; canvas: OffscreenCanvas } | null = null;
 
-function paintBackground(c: Ctx, edit: EditState, W: number, H: number, images?: FrameSources['images']): void {
+function paintBackground(c: Ctx, edit: EditState, W: number, H: number, card: CardRect, images?: FrameSources['images']): void {
   const bg = edit.canvas.background;
   const img = bg.kind === 'image' && bg.imageDataUrl ? images?.get(bg.imageDataUrl) : undefined;
-  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, bg.imageDataUrl?.slice(-64), !!img, W, H]);
+  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, bg.imageDataUrl?.slice(-64), !!img, W, H, card, edit.canvas.shadow]);
   if (!bgCache || bgCache.key !== key) {
     const oc = new OffscreenCanvas(W, H);
     const g = oc.getContext('2d')!;
@@ -111,6 +127,16 @@ function paintBackground(c: Ctx, edit: EditState, W: number, H: number, images?:
       const lg = g.createLinearGradient(W / 2 - dx, H / 2 - dy, W / 2 + dx, H / 2 + dy);
       cols.forEach((col, i) => lg.addColorStop(cols.length === 1 ? 0 : i / (cols.length - 1), col));
       g.fillStyle = lg; g.fillRect(0, 0, W, H);
+    }
+    const sh = edit.canvas.shadow;
+    if (sh.enabled) {
+      const unit = Math.min(W, H) / 1080;
+      g.shadowColor = `rgba(0,0,0,${sh.opacity})`;
+      g.shadowBlur = sh.blur * unit;
+      g.shadowOffsetY = sh.offsetY * unit;
+      roundRectPath(g, card.x, card.y, card.w, card.h, card.r);
+      g.fillStyle = '#000';
+      g.fill();
     }
     bgCache = { key, canvas: oc };
   }
@@ -471,26 +497,12 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   const W = scene.width; const H = scene.height;
   const edit = scene.edit;
   const unit = Math.min(W, H) / 1080;
-  paintBackground(c, edit, W, H, src.images);
+
   const sw = src.screenW || scene.project.manifest.recording.screen.width;
   const sh = src.screenH || scene.project.manifest.recording.screen.height;
-  const card = cardRect(edit, W, H, sw, sh);
-
-  if (edit.canvas.shadow.enabled) {
-    c.save();
-    c.shadowColor = `rgba(0,0,0,${edit.canvas.shadow.opacity})`;
-    c.shadowBlur = edit.canvas.shadow.blur * unit;
-    c.shadowOffsetY = edit.canvas.shadow.offsetY * unit;
-    roundRectPath(c, card.x, card.y, card.w, card.h, card.r);
-    c.fillStyle = '#000';
-    c.fill();
-    c.restore();
-  }
-
-  const cam = cameraAt(scene.camera, t);
-  const dw = card.w * cam.zoom; const dh = card.h * cam.zoom;
-  const dx = card.x + card.w / 2 - cam.cx * dw;
-  const dy = card.y + card.h / 2 - cam.cy * dh;
+  const view = screenView(scene, t, sw, sh);
+  const { card, dx, dy, dw, dh } = view;
+  paintBackground(c, edit, W, H, card, src.images);
   const toCanvas = (vx: number, vy: number) => ({ x: dx + (vx / sw) * dw, y: dy + (vy / sh) * dh });
 
   c.save();
@@ -500,7 +512,8 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   c.fillRect(card.x, card.y, card.w, card.h);
   if (src.screen) c.drawImage(src.screen, dx, dy, dw, dh);
 
-  drawPointer(c, scene, t, toCanvas, card.h / 1080, cam.zoom, W, H);
+  drawAnnotations(c, edit.annotations, t, view, src.screen, sw, sh);
+  drawPointer(c, scene, t, toCanvas, card.ch / 1080, view.zoom, W, H);
   c.restore();
 
   if (edit.canvas.inset.enabled) {

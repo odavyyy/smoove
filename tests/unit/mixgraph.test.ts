@@ -21,9 +21,10 @@ describe('audio mix graph', () => {
       segments: [{ id: 'a', srcStart: 0, srcEnd: 4, speed: 1 }, { id: 'b', srcStart: 6, srcEnd: 10, speed: 2 }],
       streams: [{ inputIndex: 1, stream: mic, settings: { ...track, fadeOut: 1 }, label: 'mic' }],
     })!;
-    expect(g.filter).toContain('[1:a]atrim=start=0:end=3.5');
+    expect(g.filter).toContain("[1:a]asegment=timestamps='3.5|5.5|9.5'"); // one pass over the recording for all cuts
+    expect(g.filter).toContain('[s0a1]anullsink');                 // the removed part
     expect(g.filter).toContain('adelay=500:all=1');               // leading silence before mic started
-    expect(g.filter).toContain('atrim=start=5.5:end=9.5');
+
     expect(g.filter).toContain('atempo=2');
     expect(g.filter).toContain('apad=whole_dur=2,atrim=duration=2'); // 4 s at 2x
     expect(g.filter).toContain('concat=n=2:v=0:a=1');

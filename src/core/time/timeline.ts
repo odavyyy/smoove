@@ -100,6 +100,28 @@ export function sourceToOutputs(segs: readonly Segment[], srcT: number): number[
   return out;
 }
 
+/**
+ * Restrict a segment list to the output range [a, b] (partial exports). A ramp
+ * keeps the speeds it had at both cut points, so every piece lasts exactly as
+ * long as it did in the full timeline.
+ */
+export function clipToOutput(segs: readonly Segment[], a: number, b: number): Segment[] {
+  const out: Segment[] = [];
+  let acc = 0;
+  for (const s of segs) {
+    const d = segOutDur(s);
+    const t0 = Math.max(a, acc) - acc;
+    const t1 = Math.min(b, acc + d) - acc;
+    if (t1 - t0 > EPS) {
+      const c: Segment = { ...s, srcStart: s.srcStart + localSrcOffset(s, t0), srcEnd: s.srcStart + localSrcOffset(s, t1) };
+      if (s.speedEnd !== undefined) { c.speed = speedAt(s, t0); c.speedEnd = speedAt(s, t1); }
+      out.push(c);
+    }
+    acc += d;
+  }
+  return out;
+}
+
 let idCounter = 0;
 export function newSegmentId(): string {
   idCounter += 1;

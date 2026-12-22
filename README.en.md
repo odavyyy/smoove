@@ -52,6 +52,9 @@ Everything runs on your computer: no account, no upload, no telemetry.
   - All processed locally with MediaPipe.
 - **Local voice activity detection**, used for talk-zoom and for ducking the music under speech.
 - **Editor**
+  - **Automatic cuts:** finds the pauses where nobody speaks, the screen does not change and the mouse is still, and removes or speeds up all of them at once.
+  - **Annotations:** text, arrow, box, highlight and hide (blur, pixelate or cover). Drag the webcam and annotations right on the preview.
+  - **Vertical video that follows the cursor:** in 9:16 and other formats the recording can fill the whole frame.
   - Split, trim, remove and reorder.
   - Speed and speed ramps, undo/redo, frame stepping and timeline zoom.
   - Music track with volume, fades and loop.

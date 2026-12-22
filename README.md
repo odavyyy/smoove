@@ -52,8 +52,11 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
   - Tudo processado no seu PC com MediaPipe.
 - **Detecção de voz local**, usada para o zoom ao falar e para abaixar a música quando há voz.
 - **Editor**
+  - **Cortes automáticos:** acha as pausas em que ninguém fala, a tela não muda e o mouse não se mexe, e remove ou acelera todas de uma vez.
+  - **Anotações:** texto, seta, caixa, destaque e ocultar (desfocar, pixelar ou tapar). A webcam e as anotações são arrastadas direto na prévia.
+  - **Vertical que segue o cursor:** em 9:16 e outros formatos, a gravação pode encher o vídeo inteiro.
   - Dividir, aparar, remover e reordenar trechos.
-  - Velocidade e rampas de velocidade, desfazer/refazer, quadro a quadro e zoom da linha do tempo.
+  - Velocidade e rampas de velocidade, desfazer/refazer, quadro a quadro, formas de onda e zoom da linha do tempo.
   - Trilha de música com volume, fades e repetição.
 - **Exportação**
   - H.264, HEVC, AV1, VP9, ProRes ou GIF, com modos de qualidade, painel avançado, metadados e trecho.

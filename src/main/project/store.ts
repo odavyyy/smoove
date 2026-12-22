@@ -69,6 +69,7 @@ export function loadProject(dir: string): LoadedProject {
     clicks: readJson<ClickEvent[]>(path.join(dir, tr.clicks), []),
     face: tr.face ? readJson<FaceSample[]>(path.join(dir, tr.face), []) : [],
     vad: tr.vad ? readJson<VadData | null>(path.join(dir, tr.vad), null) : null,
+    activity: tr.activity ? readJson<LoadedProject['activity']>(path.join(dir, tr.activity), null) : null,
   };
 }
 

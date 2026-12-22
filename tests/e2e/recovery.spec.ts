@@ -4,8 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
+import { ffmpegBin } from './fixture';
 
-const ffmpegCount = () => execSync('tasklist /FI "IMAGENAME eq ffmpeg.exe" /NH').toString().split('\n').filter((l) => l.includes('ffmpeg.exe')).length;
+// only the FFmpeg this app runs: other programs on the machine may be using their own
+const ffmpegCount = () => execSync('powershell -NoProfile -Command "(Get-Process ffmpeg -ErrorAction SilentlyContinue).Path; exit 0"').toString().split(/\r?\n/).filter((l) => l && path.normalize(l).toLowerCase() === path.normalize(ffmpegBin()).toLowerCase()).length;
 
 test('recovers a recording after the app is killed', async () => {
   const projects = fs.mkdtempSync(path.join(os.tmpdir(), 'smoove-recov-'));

@@ -44,12 +44,16 @@ export const CANVAS: Section[] = [
       { kind: 'select', path: 'canvas.aspect', label: 'Proporção', options: [['auto', 'Original'], ['16:9', '16:9'], ['9:16', '9:16 (vertical)'], ['1:1', '1:1'], ['4:3', '4:3'], ['4:5', '4:5'], ['21:9', '21:9'], ['custom', 'Personalizada']], describe: {
         auto: 'Igual à tela gravada.',
         '16:9': 'Formato de vídeo comum: YouTube, apresentações, monitores.',
-        '9:16': 'Vertical para Reels, TikTok e Shorts. A gravação fica no meio, com fundo em cima e embaixo.',
+        '9:16': 'Vertical para Reels, TikTok e Shorts. Em Enquadramento você escolhe se a gravação aparece inteira ou enche a tela.',
         '1:1': 'Quadrado, bom para feed de redes sociais.',
         '4:3': 'Mais quadrado, como telas antigas e alguns tablets.',
         '4:5': 'Quase quadrado, ocupa mais espaço no feed do Instagram.',
         '21:9': 'Ultra-wide, cinematográfico.',
         custom: 'Defina a largura e a altura relativas abaixo.',
+      } },
+      { kind: 'segmented', path: 'canvas.fit', label: 'Enquadramento', options: [['contain', 'Tela inteira'], ['cover', 'Preencher']], when: (s: S) => s.canvas.aspect !== 'auto', describe: {
+        contain: 'Mostra a gravação toda, com fundo no espaço que sobra.',
+        cover: 'A gravação enche o vídeo e a câmera acompanha o cursor. O que está longe dele fica de fora.',
       } },
       { kind: 'slider', path: 'canvas.customAspect.w', label: 'Largura relativa', min: 1, max: 32, step: 1, when: (s: S) => s.canvas.aspect === 'custom' },
       { kind: 'slider', path: 'canvas.customAspect.h', label: 'Altura relativa', min: 1, max: 32, step: 1, when: (s: S) => s.canvas.aspect === 'custom' },

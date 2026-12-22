@@ -179,6 +179,8 @@ export type BackgroundKind = 'gradient' | 'solid' | 'image' | 'mesh';
 export interface CanvasStyle {
   aspect: 'auto' | '16:9' | '9:16' | '1:1' | '4:3' | '4:5' | '21:9' | 'custom';
   customAspect: { w: number; h: number };
+  /** With another aspect: show the whole screen, or fill the frame and follow the cursor. */
+  fit: 'contain' | 'cover';
   background: {
     kind: BackgroundKind;
     colors: string[];          // gradient/mesh stops, solid uses [0]
@@ -226,6 +228,27 @@ export interface WebcamStyle {
   voiceGlow: { enabled: boolean; color: string; strength: number };
 }
 
+export type AnnotationKind = 'text' | 'arrow' | 'box' | 'highlight' | 'blur';
+/** Drawn over the recorded screen. Source time (s) + normalized screen coordinates. */
+export interface Annotation {
+  id: string;
+  kind: AnnotationKind;
+  start: number;
+  end: number;
+  /** Top-left corner; centre for text; tail for arrows (the tip is x+w, y+h, any sign). */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: string;
+  text: string;
+  size: number;                // text px on a 1080 px tall screen
+  thickness: number;           // line px on a 1080 px tall screen
+  filled: boolean;             // text: coloured background
+  strength: number;            // 0..1: blur amount, or how dark the rest gets (highlight)
+  hide: 'blur' | 'pixel' | 'solid';
+}
+
 export interface AudioTrackSettings {
   enabled: boolean;
   volume: number;              // linear gain 0..2
@@ -242,6 +265,7 @@ export interface AudioSettings {
 
 export interface EditState {
   segments: Segment[];
+  annotations: Annotation[];
   canvas: CanvasStyle;
   cursor: CursorStyle;
   zoom: ZoomSettings;
@@ -262,7 +286,7 @@ export interface ProjectManifest {
     webcam?: VideoStream;
     mic?: AudioStream;
     system?: AudioStream;
-    tracks: { cursor: string; clicks: string; face?: string; vad?: string };
+    tracks: { cursor: string; clicks: string; face?: string; vad?: string; activity?: string };
     /** Hz the input hook delivered on average (diagnostics). */
     inputRate?: number;
   };
@@ -277,4 +301,6 @@ export interface LoadedProject {
   clicks: ClickEvent[];
   face: FaceSample[];
   vad: VadData | null;
+  /** When the recorded screen changed (source time), once analysed. */
+  activity: Array<{ start: number; end: number }> | null;
 }

@@ -12,6 +12,7 @@ import { runDiagnostics } from './diagnostics';
 import { resolveFfmpeg } from './ffmpeg/path';
 import { probeEncoders, loadCachedProbe, pickEncoder, type ProbeReport } from './ffmpeg/probe';
 import { run } from './ffmpeg/run';
+import { audioPeaks, screenActivity } from './analysis';
 import { registerSchemePrivileges, handleMediaProtocol, allowPath, mediaUrl } from './protocol';
 import { getSettings, updateSettings } from './settings';
 import { listProjects, loadProject, saveManifest, projectsRoot, renameProject, trashProject, setProjectsRoot, writeJsonAtomic } from './project/store';
@@ -347,14 +348,15 @@ function registerIpc(): void {
     saveManifest(dir, p.manifest);
     return true;
   });
-  handle('projects:saveTrack', (_e, dir: string, kind: 'face' | 'vad', data: unknown) => {
+  const saveTrack = (dir: string, kind: 'face' | 'vad' | 'activity', data: unknown): string => {
     const rel = `tracks/${kind}.json`;
     writeJsonAtomic(path.join(dir, rel), data);
     const p = loadProject(dir);
     p.manifest.recording.tracks[kind] = rel;
     saveManifest(dir, p.manifest);
     return rel;
-  });
+  };
+  handle('projects:saveTrack', (_e, dir: string, kind: 'face' | 'vad', data: unknown) => saveTrack(dir, kind, data));
   handle('projects:setOffset', (_e, dir: string, kind: 'webcam' | 'mic' | 'system', offset: number) => {
     const p = loadProject(dir);
     const s = p.manifest.recording[kind];
@@ -382,6 +384,22 @@ function registerIpc(): void {
         resolve(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength - (b.byteLength % 4)) as ArrayBuffer);
       });
     });
+  });
+
+  handle('analysis:peaks', async (_e, dir: string, rel: string) => audioPeaks(await ffmpegPath(), path.join(dir, rel)));
+  // one run per project: reopening the editor joins the analysis already going on
+  const screenRuns = new Map<string, ReturnType<typeof screenActivity>>();
+  handle('analysis:screen', (e, dir: string) => {
+    const going = screenRuns.get(dir);
+    if (going) return going;
+    const run = (async () => {
+      const sc = loadProject(dir).manifest.recording.screen;
+      const ranges = await screenActivity(await ffmpegPath(), dir, sc.file, sc.duration, (f) => { if (!e.sender.isDestroyed()) e.sender.send('analysis:screenProgress', f); });
+      saveTrack(dir, 'activity', ranges);
+      return ranges;
+    })().finally(() => screenRuns.delete(dir));
+    screenRuns.set(dir, run);
+    return run;
   });
 
   // ---- presets ----

@@ -98,10 +98,11 @@ export const BUILTIN_PRESETS: Preset[] = [
   {
     kind: 'smoove-preset', version: 1, id: 'builtin-social', builtIn: true,
     name: 'Redes sociais (vertical)',
-    description: '9:16, 1080×1920, zoom forte e webcam no topo.',
+    description: '9:16, 1080×1920: a gravação enche a tela e acompanha o cursor, com a webcam no topo.',
     edit: {
-      canvas: { aspect: '9:16', padding: 4 },
-      zoom: { motion: { zoom: 2.2 } },
+      canvas: { aspect: '9:16', fit: 'cover', padding: 0, radius: 0 },
+      // filling a vertical frame already magnifies the screen about three times
+      zoom: { motion: { zoom: 1.3 }, click: { left: { zoom: 1.4 }, double: { zoom: 1.6 } } },
       webcam: { x: 0.5, y: 0.16, size: 0.22 },
     },
     export: { container: 'mp4', codec: 'h264', width: 1080, height: 1920, fps: 30, video: { rateControl: 'quality', quality: 74 } },
@@ -109,9 +110,9 @@ export const BUILTIN_PRESETS: Preset[] = [
 ];
 
 export function applyPresetToEdit(edit: EditState, p: Preset): EditState {
-  // segments are never touched by presets
-  const { segments } = edit;
-  return { ...deepMerge(edit, p.edit ?? {}), segments };
+  // cuts and annotations belong to this recording: never touched by presets
+  const { segments, annotations } = edit;
+  return { ...deepMerge(edit, p.edit ?? {}), segments, annotations };
 }
 
 export class PresetError extends Error {}
@@ -124,9 +125,9 @@ export function parsePreset(raw: unknown): Preset {
   if (r.version !== 1) throw new PresetError(`Versão de preset não suportada: ${String(r.version)}.`);
   if (typeof r.name !== 'string' || !r.name.trim()) throw new PresetError('Preset sem nome.');
   const obj = (v: unknown) => (typeof v === 'object' && v !== null && !Array.isArray(v) ? v : undefined);
-  // `segments` and manual keyframes are project-specific — never imported via presets
+  // `segments`, `annotations` and manual keyframes are project-specific — never imported via presets
   const edit = migrateLook(obj(r.edit)) as Preset['edit'];
-  if (edit) { delete (edit as Record<string, unknown>).segments; if (edit.zoom) delete (edit.zoom as Record<string, unknown>).manual; }
+  if (edit) { delete (edit as Record<string, unknown>).segments; delete (edit as Record<string, unknown>).annotations; if (edit.zoom) delete (edit.zoom as Record<string, unknown>).manual; }
   return {
     kind: 'smoove-preset', version: 1,
     id: typeof r.id === 'string' && r.id ? r.id : `user-${Date.now().toString(36)}`,
@@ -141,13 +142,13 @@ export function parsePreset(raw: unknown): Preset {
 /**
  * A user preset from the project being edited: the whole look (canvas, cursor,
  * clicks, zoom, webcam, audio, voice) without what belongs to this recording
- * only (cuts and manual zoom keyframes). Saving with the name of an existing
+ * only (cuts, annotations and manual zoom keyframes). Saving with the name of an existing
  * user preset replaces it (same id).
  */
 export function presetFromEdit(edit: EditState, name: string, existing: readonly Preset[], exportSettings?: DeepPartial<ExportSettings>): Preset {
   const clean = name.trim().replace(/\s+/g, ' ').slice(0, 80);
   if (!clean) throw new PresetError('Dê um nome para a predefinição.');
-  const { segments: _segments, ...rest } = structuredClone(edit);
+  const { segments: _segments, annotations: _annotations, ...rest } = structuredClone(edit);
   const look = rest as DeepPartial<EditState>;
   if (look.zoom) delete (look.zoom as Record<string, unknown>).manual;
   const same = presetNamed(existing, clean);

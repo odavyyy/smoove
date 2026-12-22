@@ -6,14 +6,19 @@
  */
 import { Mp4FrameSource, httpReader } from '../media/mp4source';
 import { buildScene, outputSize, type Scene, type SceneCache } from '../render/scene';
-import { renderFrame, webcamTimeFor, registerCursorImage, cardRect } from '../render/compositor';
-import { cameraAt, type CameraPath } from '@core/camera/solver';
+import { renderFrame, webcamTimeFor, registerCursorImage, screenView, webcamBubbleRect, type BubbleRect } from '../render/compositor';
+import type { CameraPath } from '@core/camera/solver';
+import { framingAt } from '@core/webcam/framing';
 import { createSegmenter, MaskMaker } from '../analysis/vision';
 import { outputToSource, totalOut } from '@core/time/timeline';
 import { projectToStream } from '@core/time/clock';
+import { duckAmount, mergeSpeech } from '@core/audio/mixgraph';
 import { playClickNow } from '../audio/clicks';
 import type { EditorStore } from './store';
-import type { CapturedStream } from '@shared/project';
+import type { CapturedStream, VadData } from '@shared/project';
+
+/** Geometry of the frame on screen, in canvas px. */
+export type StageView = ReturnType<typeof screenView> & { W: number; H: number; t: number; bubble: BubbleRect | null };
 
 async function source(url: string): Promise<Mp4FrameSource> {
   const r = httpReader(url);
@@ -27,6 +32,8 @@ export class Player {
   playing = false;
   loop = false;
   onTime?: (t: number) => void;
+  /** After a frame is on screen. */
+  onDraw?: () => void;
   onState?: () => void;
   onError?: (msg: string) => void;
   screen: Mp4FrameSource | null = null;
@@ -43,7 +50,9 @@ export class Player {
   private want: number | null = null;
   private raf = 0;
   private lastWall = 0;
-  private audio: Array<{ el: HTMLAudioElement; kind: 'mic' | 'system' | 'music' }> = [];
+  private audio: Array<{ el: HTMLAudioElement; gain: GainNode; kind: 'mic' | 'system' | 'music' }> = [];
+  private actx: AudioContext | null = null;
+  private speech: { from: VadData | null; merged: ReturnType<typeof mergeSpeech> } = { from: null, merged: [] };
   private lastSegIndex = -1;
   private disposed = false;
   private resizeObs: ResizeObserver;
@@ -70,13 +79,19 @@ export class Player {
   }
 
   attachAudio(kind: 'mic' | 'system' | 'music'): void {
-    this.audio = this.audio.filter((a) => { if (a.kind === kind) { a.el.pause(); a.el.src = ''; return false; } return true; });
+    this.audio = this.audio.filter((a) => { if (a.kind === kind) { a.el.pause(); a.el.src = ''; a.gain.disconnect(); return false; } return true; });
     const url = this.store.urls[kind];
     if (!url) return;
-    const el = new Audio(url);
+    const el = new Audio();
+    el.crossOrigin = 'anonymous'; // before src: otherwise Web Audio plays silence
+    el.src = url;
     el.preload = 'auto';
     el.preservesPitch = true;
-    this.audio.push({ el, kind });
+    // an <audio> element stops at 100%; the gain node goes up to 200%, like the export
+    this.actx ??= new AudioContext();
+    const gain = this.actx.createGain();
+    this.actx.createMediaElementSource(el).connect(gain).connect(this.actx.destination);
+    this.audio.push({ el, gain, kind });
   }
 
   private async ensureAssets(): Promise<void> {
@@ -168,6 +183,7 @@ export class Player {
     });
     if (this.playing) this.syncAudio(map.index, srcT, map.speed, outT);
     this.lastSrcT = srcT;
+    this.onDraw?.();
   }
 
   // ------------------------------------------------------------- transport
@@ -188,6 +204,7 @@ export class Player {
     if (this.playing || !this.screen) return;
     if (this.outT >= this.duration - 0.02) this.outT = 0;
     this.playing = true;
+    void this.actx?.resume();
     this.lastWall = performance.now();
     this.lastSegIndex = -1;
     this.onState?.();
@@ -236,7 +253,7 @@ export class Player {
       if (!tr.enabled || (a.kind !== 'music' && !stream)) { a.el.pause(); continue; }
       const fadeIn = tr.fadeIn > 0 ? Math.min(1, outT / tr.fadeIn) : 1;
       const fadeOut = tr.fadeOut > 0 ? Math.min(1, (this.duration - outT) / tr.fadeOut) : 1;
-      a.el.volume = Math.max(0, Math.min(1, tr.volume * fadeIn * fadeOut * (a.kind === 'music' ? this.duck(srcT) : 1)));
+      a.gain.gain.value = Math.max(0, tr.volume * fadeIn * fadeOut * (a.kind === 'music' ? this.duck(srcT) : 1));
       let target: number;
       if (a.kind === 'music') {
         const mus = st.music;
@@ -246,10 +263,11 @@ export class Player {
         a.el.playbackRate = 1;
       } else {
         target = projectToStream(rec.screen, stream!, srcT);
-        a.el.playbackRate = Math.max(0.25, Math.min(4, speed));
+        a.el.playbackRate = Math.max(0.0625, Math.min(16, speed)); // the range Chromium accepts
       }
       if (target < 0) { a.el.pause(); continue; }
-      if (reseek || Math.abs(a.el.currentTime - target) > 0.2) a.el.currentTime = target;
+      // a plain split plays straight through: only a real jump needs a seek (which is audible)
+      if (Math.abs(a.el.currentTime - target) > (reseek ? 0.05 : 0.2)) a.el.currentTime = target;
       if (a.el.paused) void a.el.play().catch(() => { /* not yet loaded */ });
     }
   }
@@ -257,9 +275,9 @@ export class Player {
   /** Music gain under speech, same shape as the export (duckExpression: 150 ms ramps). */
   private duck(t: number): number {
     const amount = this.store.edit.audio.music.duckOnVoice;
-    let d = 0;
-    for (const s of this.store.project.vad?.segments ?? []) d = Math.max(d, Math.min(1, (t - s.start + 0.15) / 0.15, (s.end + 0.15 - t) / 0.15));
-    return 1 - amount * d;
+    const vad = this.store.project.vad;
+    if (this.speech.from !== vad) this.speech = { from: vad, merged: mergeSpeech(vad?.segments ?? []) };
+    return 1 - amount * duckAmount(this.speech.merged, t);
   }
 
   get currentSourceTime(): number { return this.lastSrcT; }
@@ -267,16 +285,20 @@ export class Player {
 
   /** Preview position (0..1 of the canvas) → normalized screen-video position at the current frame. */
   previewToSource(u: number, v: number): { x: number; y: number } | null {
+    const g = this.view();
+    if (!g) return null;
+    const x = (u * g.W - g.dx) / g.dw; const y = (v * g.H - g.dy) / g.dh;
+    return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+  }
+
+  /** Where the screen and the webcam are in the frame on screen. */
+  view(): StageView | null {
     const scene = this.ensureScene();
     if (!scene || !this.screen) return null;
-    const W = scene.width; const H = scene.height;
-    const card = cardRect(this.store.edit, W, H, this.screen.width, this.screen.height);
-    const cam = cameraAt(scene.camera, this.lastSrcT);
-    const dw = card.w * cam.zoom; const dh = card.h * cam.zoom;
-    const dx = card.x + card.w / 2 - cam.cx * dw;
-    const dy = card.y + card.h / 2 - cam.cy * dh;
-    const x = (u * W - dx) / dw; const y = (v * H - dy) / dh;
-    return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
+    const t = this.lastSrcT;
+    const bubble = this.webcam && scene.edit.webcam.enabled
+      ? webcamBubbleRect(scene.edit, scene.width, scene.height, scene.framing ? framingAt(scene.framing, t).bubbleScale : 1) : null;
+    return { ...screenView(scene, t, this.screen.width, this.screen.height), W: scene.width, H: scene.height, t, bubble };
   }
 
   dispose(): void {
@@ -284,6 +306,7 @@ export class Player {
     this.pause();
     this.resizeObs.disconnect();
     for (const a of this.audio) { a.el.pause(); a.el.src = ''; }
+    void this.actx?.close();
     this.screen?.close();
     this.webcam?.close();
     this.masker?.close();

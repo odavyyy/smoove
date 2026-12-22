@@ -6,13 +6,17 @@ import { Timeline } from '../timeline';
 import { renderSections, type Binding, type Section, type Syncs } from '../controls';
 import { setPath } from '../store';
 import { CANVAS, CURSOR, CLICKS, ZOOM, WEBCAM, AUDIO, EASINGS, EASING_DESCRIBE } from '../panels';
-import { splitAt, removeSegment, setSpeed, outputToSource, totalOut } from '@core/time/timeline';
+import { splitAt, removeSegment, setSpeed, outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
+import { cutsPanel } from '../cuts';
 import { matchCursorStyle } from '@core/cursor/styles';
-import type { ZoomKeyframe } from '@shared/project';
+import type { AnnotationKind, ZoomKeyframe } from '@shared/project';
+import { newAnnotation, visibleAt } from '@core/annotations';
+import { noteSections } from '../notes';
+import { StageOverlay } from '../stage';
 
-type Tab = 'canvas' | 'cursor' | 'clicks' | 'zoom' | 'webcam' | 'audio';
-const TABS: Array<[Tab, string, string]> = [['canvas', 'canvas', 'Fundo'], ['cursor', 'cursor', 'Cursor'], ['clicks', 'effects', 'Cliques'], ['zoom', 'zoomIn', 'Zoom'], ['webcam', 'camera', 'Webcam'], ['audio', 'volume', 'Áudio']];
+type Tab = 'cuts' | 'notes' | 'canvas' | 'cursor' | 'clicks' | 'zoom' | 'webcam' | 'audio';
+const TABS: Array<[Tab, string, string]> = [['cuts', 'split', 'Cortes'], ['notes', 'shapes', 'Anotações'], ['canvas', 'canvas', 'Fundo'], ['cursor', 'cursor', 'Cursor'], ['clicks', 'effects', 'Cliques'], ['zoom', 'zoomIn', 'Zoom'], ['webcam', 'camera', 'Webcam'], ['audio', 'volume', 'Áudio']];
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 8];
 
 export function editorView(ctx: AppCtx): View {
@@ -43,11 +47,18 @@ export function editorView(ctx: AppCtx): View {
 
   const fps = rec.screen.fps || 30;
   player.onTime = (t) => { tcNow.textContent = fmtTime(t, true, fps); timeline.updatePlayhead(t); };
-  player.onState = () => { playBtn.replaceChildren(icon(player.playing ? 'pause' : 'play')); playBtn.title = player.playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'; };
+  player.onDraw = () => overlay.update();
+  player.onState = () => { overlay.update(); playBtn.replaceChildren(icon(player.playing ? 'pause' : 'play')); playBtn.title = player.playing ? 'Pausar (Espaço)' : 'Reproduzir (Espaço)'; };
   player.onError = (m) => toast(m, 'error');
 
   // ---------------------------------------------------------------- timeline
   const timeline = new Timeline(store, player);
+  const overlay = new StageOverlay(store, player, {
+    sel: () => timeline.sel,
+    select: (s) => { timeline.sel = s; timeline.onSelect?.(); timeline.render(); },
+    editText: () => { const ta = inspBody.querySelector<HTMLTextAreaElement>('#note-text'); ta?.focus(); ta?.select(); },
+  });
+  stageCanvas.append(overlay.el);
   const speedSel = h('select', { 'aria-label': 'Velocidade do trecho', style: 'width:96px;height:26px' }, ...SPEEDS.map((s) => h('option', { value: String(s) }, `${s}×`)));
   const rampSel = h('select', { 'aria-label': 'Rampa até', style: 'width:118px;height:26px', title: 'Rampa de velocidade: acelera ou desacelera gradualmente ao longo do trecho' }, h('option', { value: '' }, 'Sem rampa'), ...SPEEDS.map((s) => h('option', { value: String(s) }, `rampa → ${s}×`)));
   const undoBtn = btn(null, { icon: 'undo', cls: 'ghost sm', title: 'Desfazer', kbd: 'Ctrl+Z', onclick: () => store.undo() });
@@ -75,7 +86,7 @@ export function editorView(ctx: AppCtx): View {
     const i = segIndexForSpeed();
     const s = store.edit.segments[i];
     if (s) { speedSel.value = String(SPEEDS.includes(s.speed) ? s.speed : 1); rampSel.value = s.speedEnd !== undefined && SPEEDS.includes(s.speedEnd) ? String(s.speedEnd) : ''; }
-    delBtn.disabled = !(timeline.sel.kind === 'keyframe' || (timeline.sel.kind === 'segment' && store.edit.segments.length > 1));
+    delBtn.disabled = !(timeline.sel.kind === 'keyframe' || timeline.sel.kind === 'annotation' || (timeline.sel.kind === 'segment' && store.edit.segments.length > 1));
     tcTotal.textContent = fmtTime(player.duration, true, fps);
   }
 
@@ -89,6 +100,10 @@ export function editorView(ctx: AppCtx): View {
       const id = timeline.sel.id;
       store.update((e) => { e.zoom.manual = e.zoom.manual.filter((k) => k.id !== id); });
       timeline.sel = { kind: null, id: null };
+    } else if (timeline.sel.kind === 'annotation') {
+      const id = timeline.sel.id;
+      timeline.sel = { kind: null, id: null };
+      store.update((e) => { e.annotations = e.annotations.filter((a) => a.id !== id); });
     } else if (timeline.sel.kind === 'segment') {
       const i = selIndex();
       if (store.edit.segments.length <= 1) { toast('O vídeo precisa de pelo menos um trecho.'); return; }
@@ -97,8 +112,32 @@ export function editorView(ctx: AppCtx): View {
       player.seek(Math.min(player.outT, player.duration));
     }
   }
+  /** Source time under the playhead. */
+  const srcNow = () => outputToSource(store.edit.segments, Math.min(player.outT, Math.max(0, player.duration - 1e-3))).srcTime;
+  function addNote(kind: AnnotationKind): void {
+    const v = player.view();
+    if (!v) return;
+    player.pause();
+    // in the middle of what is visible now, whatever the zoom
+    const at = player.previewToSource((v.card.x + v.card.w / 2) / v.W, (v.card.y + v.card.h / 2) / v.H)!;
+    const a = newAnnotation(kind, srcNow(), rec.screen.duration, at, { x: Math.min(1, v.card.w / v.dw), y: Math.min(1, v.card.h / v.dh) });
+    timeline.sel = { kind: 'annotation', id: a.id };
+    store.update((e) => { e.annotations.push(a); });
+    // past the fade-in, so what was added is on screen right away
+    if (a.start > 0 && a.start + 0.4 < a.end) { const o = sourceToOutputs(store.edit.segments, a.start + 0.4)[0]; if (o !== undefined) player.seek(o); }
+    if (kind === 'text') { const ta = inspBody.querySelector<HTMLTextAreaElement>('#note-text'); ta?.focus(); ta?.select(); }
+  }
+  function selectNote(id: string): void {
+    timeline.sel = { kind: 'annotation', id };
+    const a = store.edit.annotations.find((x) => x.id === id);
+    if (a && !visibleAt(a, srcNow())) {
+      const o = sourceToOutputs(store.edit.segments, Math.min(a.end, a.start + 0.4))[0] ?? sourceToOutputs(store.edit.segments, (a.start + a.end) / 2)[0];
+      if (o !== undefined) player.seek(o); else toast('O momento desta anotação foi cortado do vídeo.');
+    }
+    renderInspector(); timeline.render(); syncToolbar(); overlay.update();
+  }
   function addKeyframe(): void {
-    const src = outputToSource(store.edit.segments, Math.min(player.outT, Math.max(0, player.duration - 1e-3))).srcTime;
+    const src = srcNow();
     // start centred on where the cursor is at that moment
     const cur = store.project.cursor;
     let x = 0.5; let y = 0.5;
@@ -114,7 +153,7 @@ export function editorView(ctx: AppCtx): View {
     renderInspector();
     timeline.render();
   }
-  timeline.onSelect = () => { syncToolbar(); if (timeline.sel.kind === 'keyframe') { tab = 'zoom'; } renderInspector(); };
+  timeline.onSelect = () => { syncToolbar(); const go = { keyframe: 'zoom', annotation: 'notes', webcam: 'webcam' } as const; if (timeline.sel.kind && timeline.sel.kind !== 'segment') tab = go[timeline.sel.kind]; renderInspector(); overlay.update(); };
 
   // ---------------------------------------------------------------- inspector
   const tabsEl = h('div.tabs', { role: 'tablist' });
@@ -164,6 +203,12 @@ export function editorView(ctx: AppCtx): View {
     commit: () => store.commit(),
   };
 
+  const cuts = cutsPanel(store, {
+    runVad: () => runVad(),
+    onChange: () => { timeline.marks = cuts.quiet(); timeline.render(); },
+    rerender: () => { if (tab === 'cuts') { renderInspector(); timeline.render(); } },
+  });
+
   function notice(text: string, action?: HTMLElement): HTMLElement {
     return h('div', { style: 'padding:12px 16px 0' }, h('div.notice', icon('info'), h('div', { style: 'flex:1' }, text, action ? h('div', { style: 'margin-top:8px' }, action) : null)));
   }
@@ -190,7 +235,7 @@ export function editorView(ctx: AppCtx): View {
   }
 
   function renderInspector(): void {
-    tabsEl.replaceChildren(...TABS.map(([k, ic, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; renderInspector(); } }, icon(ic), label)));
+    tabsEl.replaceChildren(...TABS.map(([k, ic, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; renderInspector(); timeline.render(); } }, icon(ic), label)));
     const scroll = inspBody.scrollTop;
     // rebuilding must not drop keyboard focus: give it back to the same control
     const focused = inspBody.contains(document.activeElement) ? { label: document.activeElement!.getAttribute('aria-label'), type: document.activeElement!.getAttribute('type') } : null;
@@ -198,7 +243,16 @@ export function editorView(ctx: AppCtx): View {
     syncs = [];
     inspBody.replaceChildren();
     if (store.project.manifest.recording.screen.backend === 'cursor-only' && (tab === 'cursor' || tab === 'clicks')) inspBody.append(notice('Gravação só do mouse: a tela não foi gravada (o fundo cinza é só referência). Ajuste o cursor e os cliques aqui; a exportação sai com fundo transparente, no tamanho da tela.'));
-    const sections = { canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: ZOOM, webcam: WEBCAM, audio: AUDIO }[tab];
+    timeline.marks = [];
+    if (tab === 'cuts') {
+      inspBody.append(cuts.render(syncs, collapsed));
+      timeline.marks = cuts.quiet();
+      inspBody.scrollTop = scroll;
+      return;
+    }
+    const isCursorOnly = rec.screen.backend === 'cursor-only';
+    if (tab === 'notes' && isCursorOnly) inspBody.append(notice('Gravação só do mouse: a exportação leva apenas o cursor e os cliques, então as anotações não saem no arquivo.'));
+    const sections = { notes: tab === 'notes' ? noteSections(store, { selected: () => (timeline.sel.kind === 'annotation' ? timeline.sel.id : null), select: selectNote, add: addNote, remove: deleteSelection, now: srcNow }, syncs) : [], canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: ZOOM, webcam: WEBCAM, audio: AUDIO }[tab];
     if (tab === 'canvas') {
       const bg = store.edit.canvas.background;
       if (bg.kind === 'image') inspBody.append(notice(bg.imageDataUrl ? 'Imagem de fundo carregada.' : 'Escolha uma imagem para o fundo.', btn(bg.imageDataUrl ? 'Trocar imagem' : 'Escolher imagem', { icon: 'canvas', cls: 'sm', onclick: async () => { const f = await window.smoove.files.pick('image'); if (f) store.update((e) => { e.canvas.background.imageDataUrl = f.url; }); } })));
@@ -290,7 +344,7 @@ export function editorView(ctx: AppCtx): View {
   function shapeKey(): string {
     const a = store.edit.audio;
     const zc = store.edit.zoom.click;
-    return JSON.stringify([tab, matchCursorStyle(store.edit.cursor), !!store.edit.canvas.background.imageDataUrl, store.edit.canvas.aspect, store.edit.canvas.background.kind, store.edit.cursor.shape, store.edit.cursor.visible,
+    return JSON.stringify([tab, matchCursorStyle(store.edit.cursor), !!store.edit.canvas.background.imageDataUrl, store.edit.canvas.aspect, store.edit.annotations.map((a) => [a.id, a.hide]), store.edit.canvas.background.kind, store.edit.cursor.shape, store.edit.cursor.visible,
       store.edit.zoom.enabled, store.edit.zoom.motion.enabled, [zc.enabled, zc.left.enabled, zc.right.enabled, zc.middle.enabled, zc.double.enabled], store.edit.zoom.idle.enabled, store.edit.zoom.idle.action, store.edit.webcam.enabled,
       store.edit.webcam.shape, store.edit.webcam.background.mode, store.edit.webcam.border.enabled, store.edit.webcam.shadow.enabled, store.edit.webcam.faceTracking.enabled,
       store.edit.webcam.voiceZoom.enabled, store.edit.webcam.voiceGlow.enabled, [a.mic.enabled, a.system.enabled, a.music.enabled, a.music.file], store.edit.cursor.clickLeft.effect, store.edit.cursor.clickRight.effect,
@@ -313,6 +367,7 @@ export function editorView(ctx: AppCtx): View {
     if (why === 'project' && holding) rebuildLater = true;
     else if (why === 'project' || why === 'history') renderInspector();
     else if (why === 'edit') { if (shapeKey() !== lastRendered) renderInspector(); else for (const f of syncs) f(); }
+    if (tab === 'cuts') timeline.marks = cuts.quiet();
     player.request();
     queueMicrotask(() => { timeline.camera = player.camera; timeline.render(); syncToolbar(); });
     const k = JSON.stringify(store.edit.vad);
@@ -348,7 +403,7 @@ export function editorView(ctx: AppCtx): View {
       case 's': case 'S': split(); break;
       case 'z': case 'Z': addKeyframe(); break;
       case 'Delete': case 'Backspace': deleteSelection(); break;
-      case 'Escape': timeline.sel = { kind: null, id: null }; timeline.render(); renderInspector(); syncToolbar(); break;
+      case 'Escape': timeline.sel = { kind: null, id: null }; timeline.render(); renderInspector(); syncToolbar(); overlay.update(); break;
       default: return;
     }
   };
@@ -362,6 +417,10 @@ export function editorView(ctx: AppCtx): View {
       loading.remove();
       timeline.camera = player.camera;
       requestAnimationFrame(() => { timeline.fit(); syncToolbar(); player.onTime?.(0); });
+      for (const k of ['mic', 'system'] as const) {
+        const s = rec[k];
+        if (s) window.smoove.analysis.peaks(store.dir, s.file).then((d) => timeline.setPeaks(k, d)).catch((e) => console.warn('waveform', errorText(e)));
+      }
       const missing: HTMLElement[] = [];
       if (rec.mic && !store.project.vad) missing.push(btn('Detectar fala', { icon: 'mic', cls: 'sm', onclick: () => void runVad() }));
       if (rec.webcam && !store.project.face.length && store.edit.webcam.faceTracking.enabled) missing.push(btn('Localizar rosto', { icon: 'crosshair', cls: 'sm', onclick: () => void runFaces() }));

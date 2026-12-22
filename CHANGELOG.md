@@ -2,6 +2,27 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- **Cortes automáticos** (aba Cortes): encontra as pausas em que ninguém fala, a tela não muda e o mouse não se mexe, marca na linha do tempo e remove ou acelera todas de uma vez. Digitar em silêncio conta como atividade; o cursor de texto piscando, não.
+- **Anotações** (aba Anotações): texto, seta, caixa, destaque (escurece o resto) e ocultar (desfocar, pixelar ou tapar). Acompanham o zoom e os cortes.
+- **Preencher:** em formatos como 9:16, a gravação pode encher o vídeo inteiro, com a câmera acompanhando o cursor. A predefinição “Redes sociais (vertical)” passou a usar esse modo.
+- **Arrastar na prévia:** a webcam e as anotações são movidas e redimensionadas direto no vídeo.
+- **Forma de onda** do microfone e do áudio do sistema na linha do tempo.
+
+### Alterado
+- **Exportação mais rápida:** a conversão de cor agora é feita na GPU. No PC de teste (RTX 5060 Ti), 1080p30 ficou cerca de 1,5 vez mais rápido em H.264 e HEVC e 2 vezes em AV1 ([medições](docs/BENCHMARKS.md)). Se a GPU falhar, a exportação recomeça sozinha pelo caminho antigo.
+- **Rampas de velocidade:** o áudio acompanha a aceleração em vez de usar a velocidade média do trecho.
+
+### Corrigido
+- A exportação falhava quando a música baixava em mais de cerca de 100 trechos de fala.
+- Exportações com centenas de cortes demoravam dezenas de segundos só para preparar o áudio.
+- Exportar só uma parte de um trecho com rampa usava a velocidade errada.
+- Volume acima de 100% agora é ouvido na prévia, como na exportação.
+- Dividir um trecho não causa mais um pequeno corte no som da prévia, e cortes de verdade não estalam mais.
+- `npm run models` funciona em pastas com espaço no nome.
+
 ## [0.1.2] — 2026-12-22
 
 ### Corrigido

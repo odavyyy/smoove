@@ -63,8 +63,8 @@ Projeto sintético de 10 s (testsrc2 1920×1080 a 30 fps, cursor animado, dois c
 Colunas de etapa: milissegundos médios por quadro.
 - **decode**: WebCodecs (tela + webcam)
 - **compose**: \`renderFrame\` em Canvas 2D (OffscreenCanvas)
-- **readback**: \`getImageData\` (GPU → memória)
-- **pipe**: escrita no stdin do FFmpeg, incluindo a espera quando o FFmpeg (conversão RGBA→YUV + encoder) está mais lento
+- **readback**: conversão para NV12 na GPU e leitura, com alguns quadros em voo; inclui a espera quando a GPU ou o FFmpeg está atrás. No caminho antigo (\`SMOOVE_NO_GPU_READBACK=1\`), \`getImageData\`
+- **pipe**: escrita dos últimos quadros no FFmpeg. No caminho antigo, a espera pela escrita de cada quadro em RGBA
 
 | Caso | Encoder | fps de saída | Tempo real | decode | compose | readback | pipe |
 |---|---|---|---|---|---|---|---|

@@ -6,16 +6,19 @@
 import { h, fmtTime } from './ui';
 import type { EditorStore } from './store';
 import type { Player } from './player';
-import { segOutDur, segOutStart, sourceToOutputs, totalOut, trimSegment, moveSegment, outputToSource } from '@core/time/timeline';
-import { streamToProject } from '@core/time/clock';
+import { segOutDur, segOutStart, sourceToOutputs, totalOut, trimSegment, moveSegment, outputToSource, localSrcOffset } from '@core/time/timeline';
+import { projectToStream, streamToProject } from '@core/time/clock';
 import type { CapturedStream, Segment } from '@shared/project';
 import type { CameraPath } from '@core/camera/solver';
+import { lanes } from '@core/annotations';
+import { NOTE_KINDS, noteName } from './notes';
 
-export interface TimelineSel { kind: 'segment' | 'keyframe' | null; id: string | null }
+export interface TimelineSel { kind: 'segment' | 'keyframe' | 'annotation' | 'webcam' | null; id: string | null }
 
 export const TRACKS = [
   { key: 'screen', label: 'Tela', color: 'var(--track-screen)' },
   { key: 'zoom', label: 'Zoom', color: 'var(--track-zoom)' },
+  { key: 'notes', label: 'Anotações', color: 'var(--track-note)' },
   { key: 'webcam', label: 'Webcam', color: 'var(--track-cam)' },
   { key: 'mic', label: 'Microfone', color: 'var(--track-mic)' },
   { key: 'system', label: 'Sistema', color: 'var(--track-sys)' },
@@ -28,6 +31,11 @@ export class Timeline {
   sel: TimelineSel = { kind: null, id: null };
   onSelect?: () => void;
   camera: CameraPath | null = null;
+  /** Source ranges to highlight on the screen track (pauses found by "Cortes"). */
+  marks: Array<{ start: number; end: number }> = [];
+  private peaks: Partial<Record<'mic' | 'system', Uint8Array>> = {};
+  private waves: Array<{ kind: 'mic' | 'system'; canvas: HTMLCanvasElement }> = [];
+  private waveFrame = 0;
   readonly el: HTMLElement;
   private heads: HTMLElement;
   private scroll: HTMLElement;
@@ -41,6 +49,7 @@ export class Timeline {
     this.playhead = h('div.tl-playhead');
     this.scroll = h('div.tl-scroll', this.content);
     this.el = h('div.timeline', this.heads, this.scroll);
+    this.scroll.addEventListener('scroll', () => this.drawWaves());
     this.scroll.addEventListener('wheel', (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
@@ -49,6 +58,50 @@ export class Timeline {
       this.setZoom(this.pxPerSec * (e.deltaY < 0 ? 1.15 : 1 / 1.15));
       this.scroll.scrollLeft = anchorT * this.pxPerSec - (e.clientX - rect.left);
     }, { passive: false });
+  }
+
+  setPeaks(kind: 'mic' | 'system', data: Uint8Array): void { this.peaks[kind] = data; this.render(); }
+
+  /** Waveforms: one canvas per track, as wide as the visible part, redrawn on scroll. */
+  private drawWaves(): void {
+    cancelAnimationFrame(this.waveFrame);
+    this.waveFrame = requestAnimationFrame(() => {
+      const rec = this.store.project.manifest.recording;
+      const segs = this.store.edit.segments;
+      const w = this.scroll.clientWidth;
+      const H = 20;
+      const dpr = window.devicePixelRatio || 1;
+      for (const { kind, canvas } of this.waves) {
+        const data = this.peaks[kind];
+        const stream = rec[kind];
+        if (!data || !stream || !w) continue;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(H * dpr);
+        canvas.style.width = `${w}px`;
+        const g = canvas.getContext('2d')!;
+        g.scale(dpr, dpr);
+        const tr = this.store.edit.audio[kind];
+        g.fillStyle = getComputedStyle(this.el).getPropertyValue(kind === 'mic' ? '--track-mic' : '--track-sys');
+        g.globalAlpha = tr.enabled ? 0.9 : 0.25;
+        const left = this.scroll.scrollLeft;
+        let acc = 0;
+        for (const s of segs) {
+          const D = segOutDur(s);
+          const x0 = Math.max(0, Math.floor(this.x(acc) - left));
+          const x1 = Math.min(w, Math.ceil(this.x(acc + D) - left));
+          const at = (x: number) => projectToStream(rec.screen, stream, s.srcStart + localSrcOffset(s, (x + left) / this.pxPerSec - acc)) * 100;
+          for (let x = x0, a = x < x1 ? at(x) : 0; x < x1; x++) {
+            const b = at(x + 1);
+            let m = 0;
+            for (let i = Math.max(0, Math.floor(a)); i < Math.max(b, a + 1) && i < data.length; i++) if (data[i] > m) m = data[i];
+            a = b;
+            // square root: quiet speech stays visible next to loud peaks
+            const y = Math.sqrt(Math.min(1, (m / 255) * tr.volume)) * H;
+            if (y > 0.5) g.fillRect(x, (H - y) / 2, 1, y);
+          }
+          acc += D;
+        }
+      }
+    });
   }
 
   fit(): void {
@@ -78,7 +131,9 @@ export class Timeline {
     const segs = edit.segments;
     const dur = totalOut(segs);
     const width = Math.max(this.scroll.clientWidth, this.x(dur) + 120);
-    this.heads.replaceChildren(...TRACKS.map((t) => h('div.tl-head', h('i', { style: `background:${t.color}` }), t.label)));
+    const rows = lanes(edit.annotations);
+    const notesH = 8 + rows.count * 20;
+    this.heads.replaceChildren(...TRACKS.map((t) => h('div.tl-head', { style: t.key === 'notes' ? `height:${notesH}px` : undefined }, h('i', { style: `background:${t.color}` }), t.label)));
     this.content.replaceChildren();
     this.content.style.width = `${width}px`;
 
@@ -106,6 +161,7 @@ export class Timeline {
       tScreen.append(this.segmentEl(s, i, acc, d));
       acc += d;
     });
+    for (const m of this.marks) for (const [a, b] of this.mapRange(m.start, m.end)) tScreen.append(h('div.tl-quiet', { style: `left:${this.x(a)}px;width:${Math.max(2, this.x(b - a))}px` }));
     this.content.append(tScreen);
 
     // 2. zoom: automatic regions (from the solved camera path) + manual keyframes
@@ -127,7 +183,17 @@ export class Timeline {
     }
     this.content.append(tZoom);
 
-    // 3–6. captured streams
+    // 3. annotations: overlapping ones get their own row
+    const tNotes = h('div.tl-track', { style: `height:${notesH}px` });
+    for (const a of edit.annotations) for (const [x0, x1] of this.mapRange(a.start, a.end)) {
+      const el = h('div.tl-note', { class: this.sel.kind === 'annotation' && this.sel.id === a.id ? 'sel' : '', style: `left:${this.x(x0)}px;width:${Math.max(10, this.x(x1 - x0))}px;top:${4 + rows.lane.get(a.id)! * 20}px`, title: `${NOTE_KINDS[a.kind].label} — arraste para mover, ou as pontas para mudar a duração` },
+        h('span', noteName(a)), h('div.h.l'), h('div.h.r'));
+      this.dragNote(el, a.id);
+      tNotes.append(el);
+    }
+    this.content.append(tNotes);
+
+    // 4–7. captured streams
     const streamTrack = (stream: CapturedStream | undefined, color: string, enabled: boolean) => {
       const t = h('div.tl-track');
       if (!stream) return t;
@@ -140,22 +206,32 @@ export class Timeline {
       }
       return t;
     };
+    this.waves = [];
+    const wave = (kind: 'mic' | 'system', track: HTMLElement) => {
+      if (!rec[kind] || !this.peaks[kind]) return;
+      const canvas = h('canvas.tl-wave', { 'aria-hidden': 'true' });
+      track.append(canvas);
+      this.waves.push({ kind, canvas });
+    };
     this.content.append(streamTrack(rec.webcam, 'var(--track-cam)', edit.webcam.enabled));
     const mic = streamTrack(rec.mic, 'var(--track-mic)', edit.audio.mic.enabled);
     // speech segments on top of the mic track
     const vad = this.store.project.vad;
     if (vad) for (const sp of vad.segments) for (const [a, b] of this.mapRange(sp.start, sp.end)) {
-      mic.append(h('div.tl-block', { style: `left:${this.x(a)}px;width:${Math.max(2, this.x(b - a))}px;background:var(--track-mic);top:10px;bottom:10px;opacity:.9`, title: 'Fala detectada' }));
+      mic.append(h('div.tl-block', { style: `left:${this.x(a)}px;width:${Math.max(2, this.x(b - a))}px;background:var(--track-mic);${this.peaks.mic ? 'top:25px;bottom:1px' : 'top:10px;bottom:10px'};opacity:.9`, title: 'Fala detectada' }));
     }
+    wave('mic', mic);
     this.content.append(mic);
-    this.content.append(streamTrack(rec.system, 'var(--track-sys)', edit.audio.system.enabled));
+    const sys = streamTrack(rec.system, 'var(--track-sys)', edit.audio.system.enabled);
+    wave('system', sys);
+    this.content.append(sys);
     const tMusic = h('div.tl-track');
     if (edit.audio.music.file && edit.audio.music.enabled) {
       tMusic.append(h('div.tl-block', { style: `left:0;width:${this.x(dur)}px;background:var(--track-music);opacity:.3`, title: edit.audio.music.file }));
     }
     this.content.append(tMusic);
 
-    // 7. clicks
+    // 8. clicks
     const tClicks = h('div.tl-track');
     for (const c of this.store.project.clicks) for (const o of sourceToOutputs(segs, c.t)) {
       tClicks.append(h('div.tl-block', { style: `left:${this.x(o) - 1}px;width:3px;background:${c.button === 'left' ? '#e8eaef' : c.button === 'right' ? 'var(--track-zoom)' : 'var(--track-sys)'};top:9px;bottom:9px`, title: `Clique ${c.button === 'left' ? 'esquerdo' : c.button === 'right' ? 'direito' : 'do meio'}` }));
@@ -164,6 +240,7 @@ export class Timeline {
 
     this.content.append(this.playhead);
     this.updatePlayhead(this.player.outT);
+    this.drawWaves();
   }
 
   /** Map a source-time range to the output ranges it appears in. */
@@ -232,6 +309,40 @@ export class Timeline {
       el.addEventListener('pointerup', onUp, { once: true });
     });
     return el;
+  }
+
+  private dragNote(el: HTMLElement, id: string): void {
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      const cls = (e.target as HTMLElement).classList;
+      const edge = cls.contains('h') ? (cls.contains('l') ? 'start' : 'end') : null;
+      this.sel = { kind: 'annotation', id };
+      this.onSelect?.();
+      el.setPointerCapture(e.pointerId);
+      this.dragging = true;
+      const src = (clientX: number) => outputToSource(this.store.edit.segments, Math.min(this.tAt(clientX), totalOut(this.store.edit.segments) - 1e-3)).srcTime;
+      const from = this.store.edit.annotations.find((a) => a.id === id)!;
+      const { start, end } = from;
+      const grab = src(e.clientX);
+      const dur = this.store.project.manifest.recording.screen.duration;
+      let moved = false;
+      const onMove = (ev: PointerEvent) => {
+        if (!moved && Math.abs(ev.clientX - e.clientX) < 3) return;
+        moved = true;
+        const d = src(ev.clientX) - grab;
+        let a = start; let b = end;
+        if (edge === 'start') a = Math.max(0, Math.min(end - 0.1, start + d));
+        else if (edge === 'end') b = Math.min(dur, Math.max(start + 0.1, end + d));
+        else { a = Math.max(0, Math.min(dur - (end - start), start + d)); b = a + (end - start); }
+        this.store.update((ed) => { const n = ed.annotations.find((x) => x.id === id); if (n) { n.start = a; n.end = b; } }, true);
+        const [r] = this.mapRange(a, b);
+        if (r) { el.style.left = `${this.x(r[0])}px`; el.style.width = `${Math.max(10, this.x(r[1] - r[0]))}px`; }
+      };
+      const onUp = () => { el.removeEventListener('pointermove', onMove); this.dragging = false; if (moved) this.store.commit(); this.render(); };
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp, { once: true });
+    });
   }
 
   private dragKeyframe(el: HTMLElement, id: string, outCenter: number): void {
