@@ -1,7 +1,7 @@
 {
   "name": "smoove",
   "productName": "Smoove",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Local-first screen recorder and editor with smart zoom, cursor effects, webcam face tracking, voice-driven effects and hardware-accelerated export.",
   "main": "./out/main/index.js",
   "author": "oDavyy",

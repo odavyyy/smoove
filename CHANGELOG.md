@@ -2,7 +2,7 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.1.2] — 2026-12-22
 
 ### Corrigido
 - **Travamento ao sair do editor:** trocar de tela enquanto um quadro era decodificado podia congelar a janela para sempre, principalmente em gravações com webcam.
