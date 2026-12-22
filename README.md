@@ -10,13 +10,13 @@
 
 <!-- botoes:inicio (gerado por scripts/botoes.mjs) -->
 <p align="center">
-  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.2/Smoove-Setup-0.1.2.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v0.1.2)" width="330"></a>
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.3/Smoove-Setup-0.1.3.exe"><img src="docs/botoes/baixar-principal.svg" alt="Baixar o instalador (v0.1.3)" width="330"></a>
   &nbsp;&nbsp;
-  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.2/Smoove-0.1.2-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v0.1.2)" width="330"></a>
+  <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.3/Smoove-0.1.3-portatil.exe"><img src="docs/botoes/baixar-secundario.svg" alt="Baixar a versão portátil (v0.1.3)" width="330"></a>
 </p>
 
 <p align="center">
-  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · o instalador ainda não foi testado · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.2/Smoove-0.1.2-win-x64.zip">.zip, 182 MB</a> · <a href="../../releases/latest">todas as versões</a>
+  Windows 10/11 64 bits (testado só no 11) · sem assinatura digital (<a href="#instalação">veja como instalar</a>) · o instalador ainda não foi testado · <a href="https://github.com/odavyyy/smoove/releases/download/v0.1.3/Smoove-0.1.3-win-x64.zip">.zip, 183 MB</a> · <a href="../../releases/latest">todas as versões</a>
 </p>
 <!-- botoes:fim -->
 
@@ -29,7 +29,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
 
 > **A interface do app é em português.**
 >
-> **Versão 0.1.2, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
+> **Versão 0.1.3, testada em um único computador** (Windows 11, RTX 5060 Ti, um monitor 1080p com escala de 100%). Veja o que [ainda não foi testado](docs/LIMITATIONS.md).
 
 ## Funcionalidades
 
@@ -89,16 +89,16 @@ Use os botões no topo ou a página de [Releases](../../releases).
 
 | Arquivo | O que é | O arquivo publicado foi testado? |
 |---|---|---|
-| `Smoove-Setup-0.1.2.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
-| `Smoove-0.1.2-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Sim**: abriu e buscou atualizações |
-| `Smoove-0.1.2-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Sim**: passou no teste do app empacotado (FFmpeg, modelos, mouse, exportação com desfoque, atualizações) |
+| `Smoove-Setup-0.1.3.exe` | Instalador (por usuário; você escolhe a pasta). | **Não** |
+| `Smoove-0.1.3-portatil.exe` | Arquivo único. Descompacta a cada abertura, por isso abre um pouco mais devagar. | **Sim**: abriu e buscou atualizações |
+| `Smoove-0.1.3-win-x64.zip` | Extraia onde quiser e abra o `Smoove.exe`. | **Sim**: passou no teste do app empacotado (FFmpeg, modelos, mouse, exportação com desfoque, atualizações) |
 
 Os arquivos acima são os gerados pelo GitHub: as somas SHA-256 conferem, o `.zip` passou nos testes automatizados do app empacotado e o portátil foi aberto e buscou atualizações. O instalador não foi executado.
 
 Os executáveis **não têm assinatura digital**, então o SmartScreen do Windows pode avisar ("Mais informações" e depois "Executar assim mesmo"). Antes disso, confira o arquivo com o `SHA256SUMS.txt` da release:
 
 ```powershell
-Get-FileHash .\Smoove-0.1.2-win-x64.zip -Algorithm SHA256
+Get-FileHash .\Smoove-0.1.3-win-x64.zip -Algorithm SHA256
 ```
 
 ## Privacidade
