@@ -1,21 +1,34 @@
 /*
- * Synthesized mouse-click sounds.
+ * Mouse-click sounds: two synthesized (Suave, Pop) and three from samples.
  *
  * Derived from Mouse Studio (c) 2026 moego0, MIT License — src/audio.js
  * (CLICK_PRESETS, clickTransient: band-passed noise burst + short body tone,
  * press + release transients, WAV encoder). Modified for Smoove: renders a
  * stand-alone click track on the output timeline that FFmpeg mixes, separate
- * left/right timbre, no bundled sample file.
+ * left/right timbre. The sampled sounds are in samples.ts.
  */
 import type { ClickSoundPreset, MouseButton } from '@shared/project';
+import { loadSample, type SampleId } from './samples';
 
 interface P { freq: number; decay: number; tone: number; noise: number; band: number; q: number; up: number; gain: number }
-export const CLICK_PRESETS: Record<ClickSoundPreset, P> = {
+const SYNTH: Partial<Record<ClickSoundPreset, P>> = {
   soft:       { freq: 420, decay: 0.028, tone: 0.28, noise: 0.6, band: 2600, q: 0.9, up: 0.9, gain: 0.5 },
-  mechanical: { freq: 620, decay: 0.020, tone: 0.18, noise: 0.9, band: 3800, q: 1.1, up: 1.0, gain: 0.55 },
-  tactile:    { freq: 300, decay: 0.045, tone: 0.5,  noise: 0.4, band: 1900, q: 0.8, up: 0.7, gain: 0.5 },
   pop:        { freq: 240, decay: 0.070, tone: 0.85, noise: 0.12, band: 1400, q: 1.2, up: 0.0, gain: 0.55 },
 };
+
+/** Sample hits of one click: delay (s), gain and pitch of each. */
+const SAMPLED: Partial<Record<ClickSoundPreset, Array<{ id: SampleId; at: number; gain: number; rate: number }>>> = {
+  mouse: [{ id: 'mouse', at: 0, gain: 1, rate: 1 }],          // press + release are in the sample
+  mouseSoft: [{ id: 'mouseSoft', at: 0, gain: 0.7, rate: 1 }],
+  trackpad: [{ id: 'button', at: 0, gain: 1, rate: 0.85 }, { id: 'button', at: 0.085, gain: 0.4, rate: 1.05 }],
+};
+
+/** Decode what a preset needs; scheduleClick is synchronous after this. */
+async function prepare(preset: ClickSoundPreset): Promise<Map<SampleId, AudioBuffer>> {
+  const m = new Map<SampleId, AudioBuffer>();
+  for (const x of SAMPLED[preset] ?? []) m.set(x.id, await loadSample(x.id));
+  return m;
+}
 
 // deterministic noise so exports are reproducible
 function noiseBuffer(ctx: BaseAudioContext, n: number, seed: number): AudioBuffer {
@@ -53,8 +66,22 @@ function transient(ctx: BaseAudioContext, dest: AudioNode, at: number, p: P, amp
   }
 }
 
-export function scheduleClick(ctx: BaseAudioContext, dest: AudioNode, at: number, preset: ClickSoundPreset, button: MouseButton, seed = 1): void {
-  const base = CLICK_PRESETS[preset] ?? CLICK_PRESETS.soft;
+function scheduleClick(ctx: BaseAudioContext, dest: AudioNode, at: number, preset: ClickSoundPreset, button: MouseButton, samples: Map<SampleId, AudioBuffer>, seed = 1): void {
+  const hits = SAMPLED[preset];
+  if (hits) {
+    // tiny pitch change per click (repeatable), so a run of clicks doesn't sound like one copy pasted
+    const vary = 1 + (((seed * 7) % 5) - 2) * 0.012;
+    for (const x of hits) {
+      const src = ctx.createBufferSource();
+      src.buffer = samples.get(x.id)!;
+      src.playbackRate.value = x.rate * vary * (button === 'left' ? 1 : 0.88);
+      const g = ctx.createGain(); g.gain.value = x.gain;
+      src.connect(g); g.connect(dest);
+      src.start(at + x.at);
+    }
+    return;
+  }
+  const base = SYNTH[preset] ?? SYNTH.soft!;
   // right/middle clicks sound a touch lower so they're distinguishable
   const p = button === 'left' ? base : { ...base, freq: base.freq * 0.8, band: base.band * 0.85 };
   transient(ctx, dest, at, p, 1, seed);
@@ -65,7 +92,8 @@ export function scheduleClick(ctx: BaseAudioContext, dest: AudioNode, at: number
 export async function renderClickTrack(events: Array<{ t: number; button: MouseButton }>, total: number, preset: ClickSoundPreset, sampleRate = 48000): Promise<AudioBuffer | null> {
   if (!events.length || !(total > 0)) return null;
   const ctx = new OfflineAudioContext(2, Math.ceil((total + 0.2) * sampleRate), sampleRate);
-  events.forEach((e, i) => { if (e.t >= 0 && e.t < total) scheduleClick(ctx, ctx.destination, e.t, preset, e.button, i + 1); });
+  const samples = await prepare(preset);
+  events.forEach((e, i) => { if (e.t >= 0 && e.t < total) scheduleClick(ctx, ctx.destination, e.t, preset, e.button, samples, i + 1); });
   return ctx.startRendering();
 }
 
@@ -91,5 +119,7 @@ export function playClickNow(preset: ClickSoundPreset, volume: number, button: M
   const g = live.createGain();
   g.gain.value = volume;
   g.connect(live.destination);
-  scheduleClick(live, g, live.currentTime + 0.005, preset, button, Math.floor(Math.random() * 1e6));
+  const ctx = live;
+  void prepare(preset).then((samples) => scheduleClick(ctx, g, ctx.currentTime + 0.005, preset, button, samples, Math.floor(Math.random() * 1e6)))
+    .catch((e) => console.error('click sound failed', e));
 }

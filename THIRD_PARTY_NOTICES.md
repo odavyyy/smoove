@@ -10,6 +10,7 @@
 | [uiohook-napi](https://github.com/SnosMe/uiohook-napi) | 1.5.5 | MIT | eventos globais de mouse |
 | [Lucide](https://lucide.dev/) | 1.94.0 | ISC | ícones |
 | [Geist / Geist Mono](https://vercel.com/font) | — | SIL Open Font License 1.1 (texto em `src/renderer/assets/fonts/OFL.txt`) | fontes da interface |
+| Sons de clique do SFX Kit (Wyzowl), via [@fastmotion/sfx](https://www.npmjs.com/package/@fastmotion/sfx) | 0.7.0 | CC0 1.0 (texto em `src/renderer/assets/sounds/LICENSE.txt`) | sons Mouse, Mouse silencioso e Trackpad |
 
 ## FFmpeg (GPL)
 

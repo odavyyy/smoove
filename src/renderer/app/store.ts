@@ -8,7 +8,9 @@ import type { ProjectUrls } from '../../preload/index';
 
 const MAX_HISTORY = 200;
 
-export type Listener = (why: 'edit' | 'project' | 'history') => void;
+/** 'live': a gesture in progress (slider drag); 'edit': a finished change. */
+export type ChangeReason = 'live' | 'edit' | 'project' | 'history';
+export type Listener = (why: ChangeReason) => void;
 
 export class EditorStore {
   project: LoadedProject;
@@ -33,14 +35,14 @@ export class EditorStore {
   get canRedo(): boolean { return this.redoStack.length > 0; }
 
   subscribe(fn: Listener): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-  private emit(why: 'edit' | 'project' | 'history'): void { this.version++; for (const l of this.listeners) l(why); }
+  private emit(why: ChangeReason): void { this.version++; for (const l of this.listeners) l(why); }
 
   /** Apply a change. `live` = part of a continuous gesture (no history entry yet). */
   update(fn: (e: EditState) => void, live = false): void {
     if (this.pendingBase === null) this.pendingBase = JSON.stringify(this.edit);
     fn(this.edit);
     if (!live) this.commit();
-    else this.emit('edit');
+    else this.emit('live');
   }
 
   /** Close a gesture: push the pre-gesture snapshot onto the undo stack. */

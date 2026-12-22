@@ -50,10 +50,15 @@ class StreamRec {
     this.stopped = new Promise((r) => { this.rec.onstop = () => r(); });
   }
 
-  start(): Promise<void> {
-    return new Promise((resolve) => {
-      this.rec.onstart = () => { this.open = this.clock(); resolve(); };
-      this.rec.start(1000);
+  start(onLost: (kind: Kind) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const name = { webcam: 'A webcam', mic: 'O microfone', system: 'O áudio do sistema' }[this.kind];
+      // a device that died between opening and starting would never fire onstart
+      const timer = setTimeout(() => reject(new Error(`${name} não começou a gravar. Verifique se outro programa está usando.`)), 8000);
+      this.rec.onstart = () => { clearTimeout(timer); this.open = this.clock(); resolve(); };
+      // unplugged mid-recording: close the interval at the real end, keep what was recorded
+      for (const t of this.stream.getTracks()) t.onended = () => { if (this.open !== null) { this.close(); onLost(this.kind); } };
+      try { this.rec.start(1000); } catch (e) { clearTimeout(timer); reject(e as Error); }
     });
   }
   pause(): void { if (this.rec.state === 'recording') { this.rec.pause(); this.close(); } }
@@ -86,15 +91,15 @@ export class DeviceCapture {
     if (c.webcamId) {
       const [w, hgt] = c.webcamQuality === '1080p' ? [1920, 1080] : [1280, 720];
       try {
-        const s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: c.webcamId }, width: { ideal: w }, height: { ideal: hgt }, frameRate: { ideal: 30 } }, audio: false });
+        const s = await openCamera({ deviceId: { exact: c.webcamId }, width: { ideal: w }, height: { ideal: hgt }, frameRate: { ideal: 30 } });
         this.recs.push(new StreamRec('webcam', s, clock));
-      } catch (e) { this.warnings.push(`Webcam indisponível (${(e as Error).name}). Gravando sem webcam.`); }
+      } catch (e) { this.warnings.push(`Webcam: ${deviceError(e)}. Gravando sem webcam.`); }
     }
     if (c.micId) {
       try {
         const s = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: c.micId }, echoCancellation: false, noiseSuppression: true, autoGainControl: false, channelCount: 1 }, video: false });
         this.recs.push(new StreamRec('mic', s, clock));
-      } catch (e) { this.warnings.push(`Microfone indisponível (${(e as Error).name}). Gravando sem microfone.`); }
+      } catch (e) { this.warnings.push(`Microfone: ${deviceError(e)}. Gravando sem microfone.`); }
     }
     if (c.systemAudio) {
       try {
@@ -109,7 +114,7 @@ export class DeviceCapture {
 
   get webcamStream(): MediaStream | null { return this.recs.find((r) => r.kind === 'webcam')?.stream ?? null; }
 
-  async start(): Promise<void> { await Promise.all(this.recs.map((r) => r.start())); }
+  async start(onLost: (kind: Kind) => void = () => undefined): Promise<void> { await Promise.all(this.recs.map((r) => r.start(onLost))); }
   pause(): void { for (const r of this.recs) r.pause(); }
   resume(): void { for (const r of this.recs) r.resume(); }
 
@@ -120,6 +125,24 @@ export class DeviceCapture {
     return out.filter((m) => m.intervals.length > 0);
   }
   abort(): void { for (const r of this.recs) r.abort(); this.recs = []; }
+}
+
+/**
+ * Opens the webcam. Right after another stream released the camera (our own
+ * preview, or another app closing) Windows can still report it as busy: retry.
+ */
+export async function openCamera(video: MediaTrackConstraints): Promise<MediaStream> {
+  for (let i = 0; ; i++) {
+    try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (e) {
+      if (i >= 3 || !['NotReadableError', 'AbortError'].includes((e as Error).name)) throw e;
+      await new Promise((r) => setTimeout(r, 300 * (i + 1)));
+    }
+  }
+}
+/** Device errors in words. */
+export function deviceError(e: unknown): string {
+  const n = (e as Error).name;
+  return { NotReadableError: 'em uso por outro programa', AbortError: 'não respondeu', NotAllowedError: 'bloqueado nas permissões de privacidade do Windows', NotFoundError: 'não encontrado', OverconstrainedError: 'não encontrado' }[n] ?? n;
 }
 
 /** Live input level 0..1 for a mic preview meter. */

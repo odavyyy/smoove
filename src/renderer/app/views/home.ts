@@ -35,7 +35,7 @@ export function homeView(ctx: AppCtx): View {
       const card = h('button.project', { type: 'button', onclick: () => void ctx.openProject(p.dir) },
         h('div.thumb', { style: p.thumbnail ? `background-image:url("${p.thumbnail}")` : '' }, h('span.dur', fmtTime(p.duration))),
         h('div.meta', h('div', h('div.name', p.name), h('div.date', fmtDate(p.updatedAt))),
-          btn(null, { icon: 'edit', cls: 'ghost sm', title: 'Renomear', onclick: async (e) => { e.stopPropagation(); const n = await promptDialog('Renomear projeto', p.name); if (n) { await window.smoove.projects.rename(p.dir, n); void load(); } } }),
+          btn(null, { icon: 'edit', cls: 'ghost sm', title: 'Renomear', onclick: async (e) => { e.stopPropagation(); const n = await promptDialog('Renomear projeto', p.name); if (n) { await window.smoove.projects.rename(p.dir, n); if (ctx.store?.dir === p.dir) ctx.store.project.manifest.name = n.slice(0, 100); void load(); } } }),
           btn(null, { icon: 'trash', cls: 'ghost sm', title: 'Mover para a lixeira', onclick: async (e) => {
             e.stopPropagation();
             if (!(await confirmDialog(`Excluir “${p.name}”?`, 'A pasta do projeto vai para a lixeira do sistema e pode ser restaurada de lá.', 'Mover para a lixeira', true))) return;

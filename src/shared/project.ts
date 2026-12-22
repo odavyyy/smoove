@@ -21,7 +21,7 @@ export interface StreamInterval {
 export interface CapturedStream {
   file: string; // relative to project dir
   intervals: StreamInterval[];
-  /** Manual sync nudge (s), added on top of the clock mapping. */
+  /** Manual sync nudge (s), added to the stream's own time: positive plays it earlier. */
   offset?: number;
 }
 
@@ -171,8 +171,9 @@ export interface CursorStyle {
   sound: { enabled: boolean; preset: ClickSoundPreset; volume: number };
 }
 
+/** size: multiplier of the default size (1 = 100%). */
 export interface ClickStyle { effect: ClickEffect; color: string; size: number; duration: number }
-export type ClickSoundPreset = 'soft' | 'mechanical' | 'tactile' | 'pop';
+export type ClickSoundPreset = 'soft' | 'pop' | 'mouse' | 'mouseSoft' | 'trackpad';
 
 export type BackgroundKind = 'gradient' | 'solid' | 'image' | 'mesh';
 export interface CanvasStyle {

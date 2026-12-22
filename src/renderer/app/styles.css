@@ -153,6 +153,7 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px 
 .section:last-child { border-bottom: 0; }
 .section-head { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
 .section-head h3 { margin: 0; flex: 1; }
+.section-head > .btn + h3 { cursor: pointer; }
 .section.collapsed .section-body { display: none; }
 .section.collapsed .section-head { margin-bottom: 0; }
 .section.off .section-body { opacity: 0.45; pointer-events: none; }

@@ -81,7 +81,7 @@ let bgCache: { key: string; canvas: OffscreenCanvas } | null = null;
 function paintBackground(c: Ctx, edit: EditState, W: number, H: number, images?: FrameSources['images']): void {
   const bg = edit.canvas.background;
   const img = bg.kind === 'image' && bg.imageDataUrl ? images?.get(bg.imageDataUrl) : undefined;
-  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, !!img, W, H]);
+  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, bg.imageDataUrl?.slice(-64), !!img, W, H]);
   if (!bgCache || bgCache.key !== key) {
     const oc = new OffscreenCanvas(W, H);
     const g = oc.getContext('2d')!;
@@ -388,7 +388,11 @@ function drawWebcam(c: Ctx, scene: Scene, t: number, src: FrameSources, W: numbe
   const sx = clamp(f.cx * vw - sw / 2, 0, vw - sw);
   const sy = clamp(f.cy * vh - sh / 2, 0, vh - sh);
 
+  // background removed: only the person is drawn, no bubble behind or around
+  const cutout = edit.webcam.background.mode === 'remove' && !!src.webcamMask;
+
   // shadow + voice glow under the bubble
+  if (!cutout) {
   c.save();
   if (edit.webcam.shadow.enabled) {
     c.shadowColor = `rgba(0,0,0,${edit.webcam.shadow.opacity})`;
@@ -399,6 +403,7 @@ function drawWebcam(c: Ctx, scene: Scene, t: number, src: FrameSources, W: numbe
   c.fillStyle = '#000';
   c.fill();
   c.restore();
+  }
 
   // compose the webcam (with background handling) in an offscreen canvas
   const bw = Math.max(2, Math.round(r.w)); const bh = Math.max(2, Math.round(r.h));
@@ -442,6 +447,7 @@ function drawWebcam(c: Ctx, scene: Scene, t: number, src: FrameSources, W: numbe
   c.drawImage(camCanvas, r.x, r.y, r.w, r.h);
   c.restore();
 
+  if (cutout) return;
   // border + voice-reactive glow
   const glow = edit.webcam.voiceGlow.enabled ? clamp(f.level * edit.webcam.voiceGlow.strength * 1.6, 0, 1) : 0;
   if (edit.webcam.border.enabled || glow > 0.01) {

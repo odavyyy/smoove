@@ -3,11 +3,12 @@ import { applyPresetToEdit, presetFromEdit, presetNamed, type Preset } from '@co
 import type { AppCtx, View } from '../main';
 import { Player } from '../player';
 import { Timeline } from '../timeline';
-import { renderSections, type Binding, type Section } from '../controls';
+import { renderSections, type Binding, type Section, type Syncs } from '../controls';
 import { setPath } from '../store';
 import { CANVAS, CURSOR, CLICKS, ZOOM, WEBCAM, AUDIO, EASINGS, EASING_DESCRIBE } from '../panels';
 import { splitAt, removeSegment, setSpeed, outputToSource, totalOut } from '@core/time/timeline';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
+import { matchCursorStyle } from '@core/cursor/styles';
 import type { ZoomKeyframe } from '@shared/project';
 
 type Tab = 'canvas' | 'cursor' | 'clicks' | 'zoom' | 'webcam' | 'audio';
@@ -118,8 +119,10 @@ export function editorView(ctx: AppCtx): View {
   // ---------------------------------------------------------------- inspector
   const tabsEl = h('div.tabs', { role: 'tablist' });
   const inspBody = h('div.inspector-body');
+  let syncs: Syncs = [];
 
   // presets: apply one to this project, or save the current look under a name
+  let lastRendered = '';
   let presetList: Preset[] = [];
   const presetSel = h('select', { 'aria-label': 'Aplicar predefinição', title: 'Aplica fundo, cursor, cliques, zoom, webcam e áudio de uma vez. Os cortes do vídeo não mudam. Dá para desfazer (Ctrl+Z).', onchange: () => {
     const p = presetList.find((x) => x.id === presetSel.value);
@@ -183,12 +186,16 @@ export function editorView(ctx: AppCtx): View {
         { kind: 'custom', render: () => h('div.row', h('span.small.muted', { style: 'flex:1' }, 'Dica: com o zoom selecionado, clique na prévia para escolher o centro.'), btn('Excluir', { icon: 'trash', cls: 'sm danger', onclick: () => deleteSelection() })) },
       ],
     };
-    return renderSections([sec], binding, collapsed);
+    return renderSections([sec], binding, collapsed, syncs, 'keyframe');
   }
 
   function renderInspector(): void {
     tabsEl.replaceChildren(...TABS.map(([k, ic, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === tab), onclick: () => { tab = k; renderInspector(); } }, icon(ic), label)));
     const scroll = inspBody.scrollTop;
+    // rebuilding must not drop keyboard focus: give it back to the same control
+    const focused = inspBody.contains(document.activeElement) ? { label: document.activeElement!.getAttribute('aria-label'), type: document.activeElement!.getAttribute('type') } : null;
+    lastRendered = shapeKey();
+    syncs = [];
     inspBody.replaceChildren();
     if (store.project.manifest.recording.screen.backend === 'cursor-only' && (tab === 'cursor' || tab === 'clicks')) inspBody.append(notice('Gravação só do mouse: a tela não foi gravada (o fundo cinza é só referência). Ajuste o cursor e os cliques aqui; a exportação sai com fundo transparente, no tamanho da tela.'));
     const sections = { canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: ZOOM, webcam: WEBCAM, audio: AUDIO }[tab];
@@ -222,20 +229,22 @@ export function editorView(ctx: AppCtx): View {
       if (!rec.system) inspBody.append(notice('Sem áudio do sistema nesta gravação.'));
       if (rec.mic || rec.webcam || rec.system) inspBody.append(syncPanel());
     }
-    inspBody.append(renderSections(sections, binding, collapsed));
+    inspBody.append(renderSections(sections, binding, collapsed, syncs, tab));
     inspBody.scrollTop = scroll;
+    if (focused?.label) [...inspBody.querySelectorAll<HTMLElement>('[aria-label]')].find((x) => x.getAttribute('aria-label') === focused.label && x.getAttribute('type') === focused.type)?.focus({ preventScroll: true });
   }
 
   /** Manual A/V sync nudge per captured stream (stored as stream offset). */
   function syncPanel(): HTMLElement {
     const kinds = (['mic', 'system', 'webcam'] as const).filter((k) => rec[k]);
     const names = { mic: 'Microfone', system: 'Sistema', webcam: 'Webcam' };
-    const sec = h('section.section', h('div.section-head', h('h3', 'Sincronia')), h('p.small.muted', 'Ajuste fino se algum áudio ou a webcam estiver adiantado ou atrasado em relação à tela. Valores positivos atrasam.'));
+    const sec = h('section.section', h('div.section-head', h('h3', 'Sincronia')), h('p.small.muted', 'Ajuste fino se algum áudio ou a webcam estiver adiantado ou atrasado em relação à tela. Valores positivos atrasam; negativos adiantam.'));
     for (const k of kinds) {
-      const cur = Math.round((rec[k]!.offset ?? 0) * 1000);
+      // stored offset is added to the stream's own time, so a positive one makes it play EARLIER
+      const cur = -Math.round((rec[k]!.offset ?? 0) * 1000) || 0;
       const input = h('input', { type: 'number', step: 10, min: -2000, max: 2000, value: String(cur), style: 'width:90px' });
       input.addEventListener('change', async () => {
-        const v = Math.max(-2000, Math.min(2000, Number(input.value) || 0)) / 1000;
+        const v = -Math.max(-2000, Math.min(2000, Number(input.value) || 0)) / 1000 || 0;
         rec[k]!.offset = v;
         await window.smoove.projects.setOffset(store.dir, k, v);
         store.setProject({});
@@ -276,16 +285,34 @@ export function editorView(ctx: AppCtx): View {
   }
 
   // ---------------------------------------------------------------- store → view
-  let lastRendered = '';
-  const unsub = store.subscribe((why) => {
-    // re-render inspector only when the structure may change (not on every slider tick)
-    const shape = JSON.stringify([tab, store.edit.canvas.aspect, store.edit.canvas.background.kind, store.edit.cursor.shape, store.edit.cursor.visible,
-      store.edit.zoom.enabled, store.edit.zoom.motion.enabled, store.edit.zoom.click, store.edit.zoom.idle.enabled, store.edit.zoom.idle.action, store.edit.webcam.enabled,
+  // What decides WHICH controls and notices exist. Values that only move a slider stay
+  // out: rebuilding the panel for them would kill the drag; they are synced in place.
+  function shapeKey(): string {
+    const a = store.edit.audio;
+    const zc = store.edit.zoom.click;
+    return JSON.stringify([tab, matchCursorStyle(store.edit.cursor), !!store.edit.canvas.background.imageDataUrl, store.edit.canvas.aspect, store.edit.canvas.background.kind, store.edit.cursor.shape, store.edit.cursor.visible,
+      store.edit.zoom.enabled, store.edit.zoom.motion.enabled, [zc.enabled, zc.left.enabled, zc.right.enabled, zc.middle.enabled, zc.double.enabled], store.edit.zoom.idle.enabled, store.edit.zoom.idle.action, store.edit.webcam.enabled,
       store.edit.webcam.shape, store.edit.webcam.background.mode, store.edit.webcam.border.enabled, store.edit.webcam.shadow.enabled, store.edit.webcam.faceTracking.enabled,
-      store.edit.webcam.voiceZoom.enabled, store.edit.webcam.voiceGlow.enabled, store.edit.audio, store.edit.cursor.clickLeft.effect, store.edit.cursor.clickRight.effect,
+      store.edit.webcam.voiceZoom.enabled, store.edit.webcam.voiceGlow.enabled, [a.mic.enabled, a.system.enabled, a.music.enabled, a.music.file], store.edit.cursor.clickLeft.effect, store.edit.cursor.clickRight.effect,
       store.edit.cursor.clickMiddle.effect, store.edit.cursor.sound.enabled, store.edit.cursor.shadow.enabled, store.edit.cursor.glow.enabled, store.edit.canvas.shadow.enabled,
       store.edit.canvas.inset.enabled, store.edit.zoom.manual.map((k) => [k.id, k.followCursor]), timeline.sel, store.project.face.length, !!store.project.vad]);
-    if (why !== 'edit' || shape !== lastRendered) { lastRendered = shape; renderInspector(); }
+  }
+  // an analysis can end while a slider is held: rebuild only after it is released
+  let holding = false;
+  let rebuildLater = false;
+  inspBody.addEventListener('pointerdown', (e) => { holding = !!(e.target as HTMLElement).closest('input[type=range]'); });
+  const release = () => {
+    if (!holding) return;
+    holding = false;
+    // after the slider's own 'change' event, which saves the value
+    setTimeout(() => { if (rebuildLater && !holding) { rebuildLater = false; renderInspector(); } }, 0);
+  };
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  const unsub = store.subscribe((why) => {
+    if (why === 'project' && holding) rebuildLater = true;
+    else if (why === 'project' || why === 'history') renderInspector();
+    else if (why === 'edit') { if (shapeKey() !== lastRendered) renderInspector(); else for (const f of syncs) f(); }
     player.request();
     queueMicrotask(() => { timeline.camera = player.camera; timeline.render(); syncToolbar(); });
     const k = JSON.stringify(store.edit.vad);
@@ -303,8 +330,12 @@ export function editorView(ctx: AppCtx): View {
   // ---------------------------------------------------------------- keys
   const onKey = (e: KeyboardEvent) => {
     const t = e.target as HTMLElement;
-    if (t.closest('input, select, textarea, dialog')) return;
+    if (t.closest('dialog, textarea, input[type=text], input[type=number]')) return;
     const mod = e.ctrlKey || e.metaKey;
+    // sliders, switches and lists keep focus after a click: leave them only the keys they use themselves
+    if (!mod && t.closest('select')) return;
+    if (t.closest('input[type=range]') && /^(Arrow|Home|End|Page)/.test(e.key)) return;
+    if (t.closest('input[type=checkbox], input[type=color]') && (e.key === ' ' || e.key === 'Enter')) return;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) store.redo(); else store.undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); store.redo(); return; }
     if (mod) return;
@@ -342,7 +373,7 @@ export function editorView(ctx: AppCtx): View {
 
   return {
     el,
-    dispose: () => { faceSignal.cancelled = true; unsub(); window.removeEventListener('keydown', onKey); player.dispose(); void store.flush(); },
+    dispose: () => { faceSignal.cancelled = true; unsub(); window.removeEventListener('keydown', onKey); window.removeEventListener('pointerup', release); window.removeEventListener('pointercancel', release); player.dispose(); void store.flush(); },
     onHotkey: () => false,
   };
 }
