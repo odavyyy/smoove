@@ -20,6 +20,8 @@
 </p>
 <!-- botoes:fim -->
 
+<p align="center"><strong>Site com prévia para mexer: <a href="https://odavyyy.github.io/smoove/">odavyyy.github.io/smoove</a></strong></p>
+
 O Smoove é um app para Windows que grava a tela, a webcam e o áudio e transforma isso num vídeo com zoom que segue o que você faz, cursor fluido e webcam que acompanha você. O movimento do mouse e os cliques são gravados como dados, separados do vídeo, então dá para mudar o visual do cursor, a suavização e os efeitos de clique **depois**, sem gravar de novo.
 
 Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
