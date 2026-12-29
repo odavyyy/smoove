@@ -192,6 +192,29 @@ function clickZoom(label: string, key: 'left' | 'right' | 'middle' | 'double'): 
   ];
 }
 
+/** Shown first in the Zoom tab; its own list because a mouse-only recording has no use for it. */
+export const CAMERA3D: Section[] = [
+  {
+    title: 'Câmera 3D', intro: 'A gravação vira um plano no espaço, e a câmera olha para ela de lado enquanto segue o zoom. Os zooms abaixo decidem para onde ela vai.', toggle: 'camera3d.enabled', controls: [
+      { kind: 'segmented', path: 'camera3d.mode', label: 'Ângulo', options: [['auto', 'Automático'], ['fixed', 'Fixo']], describe: {
+        auto: 'A câmera muda de ângulo sozinha cada vez que o zoom vai para outro lugar.',
+        fixed: 'Sempre o ângulo que você escolher abaixo.',
+      } },
+      { kind: 'slider', path: 'camera3d.intensity', label: 'Inclinação', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Quanto a tela gira no espaço. Valores altos deixam o efeito mais dramático e o texto mais difícil de ler.', when: (s: S) => s.camera3d.mode === 'auto' },
+      { kind: 'slider', path: 'camera3d.changeEvery', label: 'Trocar de ângulo a cada', min: 0, max: 20, step: 0.5, unit: 's', hint: 'Se o zoom ficar parado, a câmera muda de ângulo depois desse tempo. 0 = só muda com o zoom.', when: (s: S) => s.camera3d.mode === 'auto' },
+      { kind: 'slider', path: 'camera3d.yaw', label: 'Girar para os lados', min: -50, max: 50, step: 1, unit: '°', hint: 'Positivo traz o lado direito para perto; negativo, o esquerdo.', when: (s: S) => s.camera3d.mode === 'fixed' },
+      { kind: 'slider', path: 'camera3d.pitch', label: 'Inclinar para cima ou para baixo', min: -40, max: 40, step: 1, unit: '°', hint: 'Positivo traz o topo para perto; negativo, a parte de baixo.', when: (s: S) => s.camera3d.mode === 'fixed' },
+      { kind: 'slider', path: 'camera3d.roll', label: 'Entortar', min: -20, max: 20, step: 0.5, unit: '°', hint: 'Gira o quadro, como uma câmera torta na mão.', when: (s: S) => s.camera3d.mode === 'fixed' },
+      { kind: 'slider', path: 'camera3d.perspective', label: 'Perspectiva', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Diferença de tamanho entre o lado perto e o lado longe.' },
+      { kind: 'slider', path: 'camera3d.closer', label: 'Aproximação', min: 0.6, max: 2, step: 0.01, unit: '×', hint: 'Aproxima a câmera além do zoom. Abaixo de 1× mostra mais espaço em volta da tela.' },
+      { kind: 'slider', path: 'camera3d.drift', label: 'Flutuação', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Movimento lento da câmera quando ela está parada num lugar.' },
+      { kind: 'slider', path: 'camera3d.motionBlur', label: 'Rastro de movimento', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Borra a imagem quando a câmera anda rápido.' },
+      { kind: 'slider', path: 'camera3d.depthBlur', label: 'Desfoque de profundidade', min: 0, max: 100, step: 1, scale: 100, unit: '%', hint: 'Desfoca as partes da tela que ficam mais perto ou mais longe do ponto principal.' },
+      { kind: 'toggle', path: 'camera3d.blackBackground', label: 'Fundo preto', hint: 'Desligado: usa o fundo escolhido na aba Fundo.' },
+    ],
+  },
+];
+
 export const ZOOM: Section[] = [
   {
     title: 'Zoom automático', intro: 'A “câmera” aproxima sozinha onde você está trabalhando. Os três modos abaixo podem ser ligados juntos.', toggle: 'zoom.enabled', controls: [

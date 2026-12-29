@@ -228,6 +228,24 @@ export interface WebcamStyle {
   voiceGlow: { enabled: boolean; color: string; strength: number };
 }
 
+/** The recording as a plane in 3D space, seen by a camera that follows the zoom from an angle. */
+export interface Camera3DStyle {
+  enabled: boolean;
+  /** 'auto': a new angle each time the zoom moves elsewhere. 'fixed': always yaw/pitch/roll. */
+  mode: 'auto' | 'fixed';
+  intensity: number;           // 0..1 of the largest automatic angle
+  yaw: number;                 // degrees, fixed mode (+ = right side closer)
+  pitch: number;               // degrees, fixed mode (+ = top closer)
+  roll: number;                // degrees, fixed mode
+  perspective: number;         // 0 (telephoto) .. 1 (wide angle)
+  drift: number;               // 0..1 slow movement while the camera stays put
+  changeEvery: number;         // s without a new shot before changing the angle anyway (0 = never)
+  closer: number;              // extra magnification (1 = none)
+  motionBlur: number;          // 0..1 of a 1/15 s shutter, camera movement only
+  depthBlur: number;           // 0..1
+  blackBackground: boolean;    // black around the plane instead of the project background
+}
+
 export type AnnotationKind = 'text' | 'arrow' | 'box' | 'highlight' | 'blur';
 /** Drawn over the recorded screen. Source time (s) + normalized screen coordinates. */
 export interface Annotation {
@@ -269,6 +287,7 @@ export interface EditState {
   canvas: CanvasStyle;
   cursor: CursorStyle;
   zoom: ZoomSettings;
+  camera3d: Camera3DStyle;
   webcam: WebcamStyle;
   audio: AudioSettings;
   vad: { sensitivity: number; minSpeech: number; minSilence: number };

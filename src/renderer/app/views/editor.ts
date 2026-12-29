@@ -5,7 +5,7 @@ import { Player } from '../player';
 import { Timeline } from '../timeline';
 import { renderSections, type Binding, type Section, type Syncs } from '../controls';
 import { setPath } from '../store';
-import { CANVAS, CURSOR, CLICKS, ZOOM, WEBCAM, AUDIO, EASINGS, EASING_DESCRIBE } from '../panels';
+import { CANVAS, CURSOR, CLICKS, CAMERA3D, ZOOM, WEBCAM, AUDIO, EASINGS, EASING_DESCRIBE } from '../panels';
 import { splitAt, removeSegment, setSpeed, outputToSource, sourceToOutputs, totalOut } from '@core/time/timeline';
 import { analyzeVoice, analyzeFaces } from '../../analysis/run';
 import { cutsPanel } from '../cuts';
@@ -14,6 +14,7 @@ import type { AnnotationKind, ZoomKeyframe } from '@shared/project';
 import { newAnnotation, visibleAt } from '@core/annotations';
 import { noteSections } from '../notes';
 import { StageOverlay } from '../stage';
+import { LEVELS, QUALITY_OPTIONS, parseQuality } from '@core/preview/quality';
 
 type Tab = 'cuts' | 'notes' | 'canvas' | 'cursor' | 'clicks' | 'zoom' | 'webcam' | 'audio';
 const TABS: Array<[Tab, string, string]> = [['cuts', 'split', 'Cortes'], ['notes', 'shapes', 'Anotações'], ['canvas', 'canvas', 'Fundo'], ['cursor', 'cursor', 'Cursor'], ['clicks', 'effects', 'Cliques'], ['zoom', 'zoomIn', 'Zoom'], ['webcam', 'camera', 'Webcam'], ['audio', 'volume', 'Áudio']];
@@ -35,6 +36,12 @@ export function editorView(ctx: AppCtx): View {
   const playBtn = btn(null, { icon: 'play', cls: 'primary', title: 'Reproduzir', kbd: 'Espaço', onclick: () => player.toggle() });
   const loopBtn = h('button.btn.ghost.sm', { type: 'button', 'aria-pressed': 'false', title: 'Repetir' }, 'Repetir');
   loopBtn.addEventListener('click', () => { player.loop = !player.loop; loopBtn.setAttribute('aria-pressed', String(player.loop)); });
+  const autoOpt = h('option', { value: 'auto' }, 'Automática');
+  const qualitySel = h('select', { 'aria-label': 'Qualidade da prévia', title: 'Qualidade da prévia enquanto o vídeo toca. Diminua se estiver travando. O vídeo exportado sai sempre com a qualidade total.', style: 'width:auto;height:28px' },
+    autoOpt, ...QUALITY_OPTIONS.filter(([id]) => id !== 'auto').map(([id, label]) => h('option', { value: id }, label)));
+  qualitySel.addEventListener('change', () => { const q = parseQuality(qualitySel.value); player.setQuality(q); void window.smoove.settings.update({ preview: { quality: q } }); });
+  player.onQuality = () => { autoOpt.textContent = player.level > 0 && qualitySel.value === 'auto' ? `Automática (${LEVELS[player.level].label.toLowerCase()})` : 'Automática'; };
+  void window.smoove.settings.get().then((st) => { qualitySel.value = parseQuality((st as { preview?: { quality?: unknown } }).preview?.quality); player.setQuality(parseQuality(qualitySel.value)); });
   const transport = h('div.transport',
     btn(null, { icon: 'back', cls: 'ghost', title: 'Início', kbd: 'Home', onclick: () => player.seek(0) }),
     btn(null, { icon: 'left', cls: 'ghost', title: 'Quadro anterior', kbd: '←', onclick: () => player.step(-1) }),
@@ -42,6 +49,7 @@ export function editorView(ctx: AppCtx): View {
     btn(null, { icon: 'right', cls: 'ghost', title: 'Próximo quadro', kbd: '→', onclick: () => player.step(1) }),
     btn(null, { icon: 'fwd', cls: 'ghost', title: 'Fim', kbd: 'End', onclick: () => player.seek(player.duration) }),
     h('div.tc', tcNow, ' / ', tcTotal), loopBtn, h('div.spacer'),
+    h('label.preview-quality', h('span.small.muted', 'Prévia'), qualitySel),
     btn('Exportar', { icon: 'export', cls: 'primary', onclick: () => ctx.go('export') }));
   const stage = h('div.stage', stageCanvas, transport);
 
@@ -252,7 +260,7 @@ export function editorView(ctx: AppCtx): View {
     }
     const isCursorOnly = rec.screen.backend === 'cursor-only';
     if (tab === 'notes' && isCursorOnly) inspBody.append(notice('Gravação só do mouse: a exportação leva apenas o cursor e os cliques, então as anotações não saem no arquivo.'));
-    const sections = { notes: tab === 'notes' ? noteSections(store, { selected: () => (timeline.sel.kind === 'annotation' ? timeline.sel.id : null), select: selectNote, add: addNote, remove: deleteSelection, now: srcNow }, syncs) : [], canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: ZOOM, webcam: WEBCAM, audio: AUDIO }[tab];
+    const sections = { notes: tab === 'notes' ? noteSections(store, { selected: () => (timeline.sel.kind === 'annotation' ? timeline.sel.id : null), select: selectNote, add: addNote, remove: deleteSelection, now: srcNow }, syncs) : [], canvas: CANVAS, cursor: CURSOR, clicks: CLICKS, zoom: isCursorOnly ? ZOOM : [...CAMERA3D, ...ZOOM], webcam: WEBCAM, audio: AUDIO }[tab];
     if (tab === 'canvas') {
       const bg = store.edit.canvas.background;
       if (bg.kind === 'image') inspBody.append(notice(bg.imageDataUrl ? 'Imagem de fundo carregada.' : 'Escolha uma imagem para o fundo.', btn(bg.imageDataUrl ? 'Trocar imagem' : 'Escolher imagem', { icon: 'canvas', cls: 'sm', onclick: async () => { const f = await window.smoove.files.pick('image'); if (f) store.update((e) => { e.canvas.background.imageDataUrl = f.url; }); } })));
@@ -345,7 +353,7 @@ export function editorView(ctx: AppCtx): View {
     const a = store.edit.audio;
     const zc = store.edit.zoom.click;
     return JSON.stringify([tab, matchCursorStyle(store.edit.cursor), !!store.edit.canvas.background.imageDataUrl, store.edit.canvas.aspect, store.edit.annotations.map((a) => [a.id, a.hide]), store.edit.canvas.background.kind, store.edit.cursor.shape, store.edit.cursor.visible,
-      store.edit.zoom.enabled, store.edit.zoom.motion.enabled, [zc.enabled, zc.left.enabled, zc.right.enabled, zc.middle.enabled, zc.double.enabled], store.edit.zoom.idle.enabled, store.edit.zoom.idle.action, store.edit.webcam.enabled,
+      store.edit.camera3d.enabled, store.edit.camera3d.mode, store.edit.zoom.enabled, store.edit.zoom.motion.enabled, [zc.enabled, zc.left.enabled, zc.right.enabled, zc.middle.enabled, zc.double.enabled], store.edit.zoom.idle.enabled, store.edit.zoom.idle.action, store.edit.webcam.enabled,
       store.edit.webcam.shape, store.edit.webcam.background.mode, store.edit.webcam.border.enabled, store.edit.webcam.shadow.enabled, store.edit.webcam.faceTracking.enabled,
       store.edit.webcam.voiceZoom.enabled, store.edit.webcam.voiceGlow.enabled, [a.mic.enabled, a.system.enabled, a.music.enabled, a.music.file], store.edit.cursor.clickLeft.effect, store.edit.cursor.clickRight.effect,
       store.edit.cursor.clickMiddle.effect, store.edit.cursor.sound.enabled, store.edit.cursor.shadow.enabled, store.edit.cursor.glow.enabled, store.edit.canvas.shadow.enabled,

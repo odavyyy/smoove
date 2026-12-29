@@ -23,6 +23,9 @@ const api = {
     showItem: (p: string) => inv('app:showItem', p),
     openPath: (p: string) => inv('app:openPath', p),
     openLogs: () => inv('app:openLogs'),
+    /** Closes the app and opens it again (the portable version only closes). */
+    restart: () => inv('app:restart'),
+    gpu: () => inv<{ name: string; compatible: boolean; enabled: boolean; active: boolean; canRestart: boolean }>('gpu:get'),
   },
   settings: {
     get: () => inv<Record<string, unknown>>('settings:get'),

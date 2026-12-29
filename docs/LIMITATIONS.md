@@ -9,7 +9,7 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
   - **Vários monitores:** o código mapeia cada tela para a saída DXGI certa, mas só um monitor existia no teste.
   - **Escala de tela (DPI) acima de 100%:** a conversão DIP → pixels físicos está implementada, mas não foi testada. O alinhamento do cursor em 125%/150% pode estar errado.
 - **AMD AMF e Intel Quick Sync** (aparecem como "não testado" no app): os argumentos estão implementados e o teste de encoders os detecta. Nesta máquina eles falham, como esperado (não há GPU AMD/Intel), e o fallback funciona. Para validar, use o relatório de **Ajustes → Diagnóstico** numa máquina com essas placas (de preferência com o build de teste, `npm run dist:dev`). A codificação real nessas GPUs **não foi verificada**.
-- **Instalador não executado.** O instalador `Smoove-Setup-0.1.3.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta `win-unpacked` passou no teste automatizado do app empacotado.
+- **Instalador não executado.** O instalador `Smoove-Setup-0.1.4.exe` foi gerado mas nunca rodado (instalação, atalhos, desinstalação). A versão portátil foi aberta uma vez: iniciou, encontrou a saída do Desktop Duplication e testou os encoders com o FFmpeg incluído. A pasta `win-unpacked` passou no teste automatizado do app empacotado.
 - **Sem assinatura de código.** O Windows SmartScreen mostra um aviso na primeira execução do instalador.
 
 ## Gravação
@@ -38,6 +38,9 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 - **Ocultar (anotações):** a área é fixa na tela gravada. Se a página rolar ou a janela se mover, ela **não acompanha** o conteúdo. Desfocar e pixelar reduzem a área a poucos blocos, mas para senhas e documentos use **Tapar**. O arquivo original, na pasta do projeto, continua com tudo visível.
 - **Anotações na exportação transparente:** não saem; esse modo leva só o cursor e os cliques.
 - **Preencher:** uma tela 16:9 em 9:16 mostra só um terço da largura por vez, ampliado cerca de 1,8× em 1080×1920 a partir de uma tela 1080p. Texto pequeno perde nitidez.
+- **Câmera 3D:** vale para o vídeo inteiro, não para um trecho. Com o cursor transparente (só o mouse) ela não se aplica. Verificada só numa RTX 5060 Ti e, sem placa, no processador.
+- **Sem placa de vídeo, a câmera 3D é lenta:** no PC de teste com a placa desligada, a prévia automática caiu para a qualidade mínima e ficou em cerca de 39 quadros por segundo (4 na qualidade alta), e a exportação em 720p saiu a cerca de 3 quadros por segundo.
+- **Placa de vídeo desligada:** prévia e exportação foram testadas. A gravação com ela desligada passa a preferir o encoder de CPU, mas **não foi testada**. A tela ainda é capturada pelo Desktop Duplication; para evitá-lo, escolha GDI em Ajustes → Geral.
 - **A prévia pode pular quadros** se a decodificação não acompanhar a reprodução. A exportação nunca pula quadros.
 - **O histórico de desfazer** não é salvo: ao fechar o projeto, ele se perde (as edições continuam salvas).
 - **Desempenho da exportação:** na máquina de teste, 1080p30 em H.264 pela NVENC sai a cerca de 5× o tempo real (ver [BENCHMARKS.md](BENCHMARKS.md)). A conversão para NV12 na GPU (WebGPU) só foi verificada numa RTX 5060 Ti; ProRes, GIF, 10 bits e a exportação transparente continuam em RGBA. Um caminho todo na GPU (WebCodecs `VideoEncoder`) não foi implementado.
@@ -63,9 +66,11 @@ Este arquivo diz o que o Smoove **não** faz ou **não foi verificado**. Se algo
 
 | Teste | Comando | O que cobre |
 |---|---|---|
-| Unitários (126) | `npm test` | cortes automáticos, anotações, linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
+| Unitários (138) | `npm test` | cortes automáticos, anotações, linha do tempo, relógio/sincronia, solver de câmera, cursor (incluindo balanço e estilos), VAD, enquadramento, encoders, predefinições, manifest, trilhas, grafo de áudio, regras de atualização |
 | Teste real de encoders e de áudio | `npm run test:integration` | codificação real com cada encoder do FFmpeg incluído; grafo de áudio com centenas de cortes, rampas e música, medido no arquivo gerado |
 | Edição | `npx playwright test editing` | pela interface e no arquivo exportado: cortes automáticos, anotações (a área oculta é medida nos quadros), vertical que segue o cursor, arrastar na prévia |
+| Câmera 3D | `npx playwright test camera3d` | ligar pela interface, arrastar anotações com a tela inclinada, prévia igual à exportação |
+| Desempenho | `npx playwright test performance` | qualidade da prévia, chave da placa de vídeo e exportação em 3D com a placa desligada |
 | GPU × CPU | `npx playwright test gpu-readback` | a exportação pela GPU e pelo caminho antigo mostram a mesma imagem (PSNR) |
 | Exportação de ponta a ponta | `npx playwright test export` | 7 famílias de codec, verificadas com o FFmpeg (codec, tamanho, áudio, duração) |
 | Gravação real | `npx playwright test record` | captura ddagrab + NVENC, movimento real do mouse via `SendInput`, cursor alinhado, duração = tempo real, exportação |

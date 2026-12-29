@@ -3,6 +3,7 @@ import type { AppCtx, View } from '../main';
 import { BRANDING } from '@shared/branding';
 import type { Preset } from '@core/project/presets';
 import { updatePanel } from '../update';
+import { QUALITY_OPTIONS } from '@core/preview/quality';
 
 let focusUpdates = false;
 /** Opens Ajustes scrolled to Atualizações (used by the in-app update notice). */
@@ -64,6 +65,31 @@ export function settingsView(ctx: AppCtx): View {
         return sel;
       })()),
     );
+  }
+
+  function performance(): HTMLElement {
+    const quality = h('select', { 'aria-label': 'Qualidade da prévia', style: 'max-width:280px' }, ...QUALITY_OPTIONS.map(([v, l]) => h('option', { value: v, selected: v === s.preview.quality }, l)));
+    quality.addEventListener('change', () => void update({ preview: { quality: quality.value } }));
+    const t = h('input', { type: 'checkbox', 'aria-label': 'Usar a placa de vídeo', disabled: true, checked: s.gpu.enabled });
+    const found = h('span.small.muted', 'Procurando a placa de vídeo…');
+    const pending = h('div');
+    const show = async () => {
+      const g = await window.smoove.app.gpu();
+      t.disabled = !g.compatible;
+      t.checked = g.enabled && g.compatible;
+      found.textContent = g.compatible ? g.name || 'Placa de vídeo encontrada' : g.name ? `${g.name}: não respondeu. Atualize o driver. Por enquanto o Smoove usa o processador.` : 'Nenhuma placa de vídeo compatível. O Smoove usa o processador.';
+      pending.replaceChildren(...(g.compatible && g.enabled !== g.active ? [h('div.notice', { style: 'margin-top:8px' }, icon('info'),
+        h('div', { style: 'flex:1' }, g.canRestart ? 'Reinicie o Smoove para aplicar.' : 'Feche e abra o Smoove de novo para aplicar.'),
+        btn(g.canRestart ? 'Reiniciar agora' : 'Fechar agora', { cls: 'sm', onclick: async () => { try { await ctx.store?.flush(); await window.smoove.app.restart(); } catch (e) { toast(errorText(e), 'error'); } } }))] : []));
+    };
+    t.addEventListener('change', () => void update({ gpu: { enabled: t.checked } }).then(show));
+    void show().catch((e) => { found.textContent = errorText(e); });
+    return section('Desempenho',
+      field('Usar a placa de vídeo', h('label.switch', t, h('span')), found),
+      h('p.small.muted', 'Ligado, a placa desenha a prévia e acelera a gravação e a exportação. Desligue só se ela der problema: sem ela tudo fica mais lento, principalmente a câmera 3D.'),
+      pending,
+      field('Qualidade da prévia', quality),
+      h('p.small.muted', { style: 'margin-bottom:0' }, 'Vale só enquanto o vídeo toca no editor. No automático, ela diminui sozinha se o computador não acompanhar. O vídeo exportado sai sempre com a qualidade total.'));
   }
 
   function hotkeys(): HTMLElement {
@@ -208,7 +234,7 @@ export function settingsView(ctx: AppCtx): View {
   }
 
   function refresh(): void {
-    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), updates(), hotkeys(), encoders(), diagnostic(), presets(), privacy(), about());
+    el.replaceChildren(h('h1', 'Ajustes'), h('p.lede', 'Configurações gerais, atalhos, encoders e predefinições.'), general(), performance(), updates(), hotkeys(), encoders(), diagnostic(), presets(), privacy(), about());
     if (focusUpdates) { focusUpdates = false; requestAnimationFrame(() => el.querySelector('#updates')?.scrollIntoView({ block: 'start' })); }
   }
 

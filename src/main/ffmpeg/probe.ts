@@ -127,9 +127,10 @@ export function loadCachedProbe(file: string, key: string): ProbeReport | null {
   } catch { return null; }
 }
 
-/** Choose the encoder for a codec: the explicit choice if it works, else the best working one. */
-export function pickEncoder(report: ProbeReport, codec: Codec, requested: string): { id: string; fallbackReason?: string } | null {
+/** Choose the encoder for a codec: the explicit choice if it works, else the best working one (on the CPU first when the video card is turned off). */
+export function pickEncoder(report: ProbeReport, codec: Codec, requested: string, useGpu = true): { id: string; fallbackReason?: string } | null {
   const working = report.encoders.filter((e) => e.codec === codec && e.works);
+  if (!useGpu) working.sort((a, b) => Number(a.hardware) - Number(b.hardware));
   if (requested !== 'auto') {
     const want = report.encoders.find((e) => e.id === requested);
     if (want?.works) return { id: want.id };

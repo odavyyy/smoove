@@ -15,6 +15,8 @@ export interface ExportJob {
   outPath: string;
   tmpDir: string;
   appName: string;
+  /** The user turned the video card off: no GPU colour conversion. */
+  noGpu?: boolean;
   assets: VisionAssetUrls;
   /** Absolute paths. */
   media: { screen: string; webcam?: string; mic?: string; system?: string; music?: string };

@@ -35,6 +35,8 @@ export interface SolverInput {
   settings: ZoomSettings;
   /** Part of the screen visible at zoom 1 on each axis; below 1 when the recording fills another format. */
   view?: { x: number; y: number };
+  /** Overrides settings.edges. */
+  edges?: EdgeMode;
 }
 
 interface Target { zoom: number; cx: number; cy: number; source: CameraSource }
@@ -67,15 +69,18 @@ export function resampleCursor(
   return { x, y, has: true };
 }
 
+/** 'loose': 3D camera only, lets a good part of the empty space past the edge into the frame. */
+export type EdgeMode = ZoomSettings['edges'] | 'loose';
+
 /** Clamp a center so a viewport of zoom z stays inside the frame. */
-export function clampCenter(c: number, zoom: number, edges: ZoomSettings['edges'], view = 1): number {
+export function clampCenter(c: number, zoom: number, edges: EdgeMode, view = 1): number {
   const half = (0.5 * view) / Math.max(1, zoom);
   if (edges === 'free') return c;
   if (edges === 'clamp') return clamp(c, half, 1 - half);
   // elastic: allow up to 8% of the viewport past the edge, softly
   const lo = half;
   const hi = 1 - half;
-  const give = half * 0.16;
+  const give = half * (edges === 'loose' ? 0.5 : 0.16);
   if (c < lo) return lo - give * Math.tanh((lo - c) / give);
   if (c > hi) return hi + give * Math.tanh((c - hi) / give);
   return c;
@@ -125,6 +130,7 @@ function restCenter(p: Float64Array, view: number, has: boolean, look: number): 
 export function solveCamera(input: SolverInput): CameraPath {
   const { settings: s, duration } = input;
   const rate = CAMERA_RATE;
+  const edges = input.edges ?? s.edges;
   const dt = 1 / rate;
   const n = Math.max(2, Math.ceil(Math.max(0, duration) * rate) + 1);
   const cur = resampleCursor(input.cursor, input.width, input.height, n, rate);
@@ -230,8 +236,8 @@ export function solveCamera(input: SolverInput): CameraPath {
   // --- spring smoothing (log-zoom, fixed step) ----------------------------
   const values: Array<[number, number, number]> = new Array(n);
   let zS: SpringState = { x: 0, v: 0 }; // log zoom
-  let xS: SpringState = { x: clampCenter(restX[0], 1, s.edges, vx), v: 0 };
-  let yS: SpringState = { x: clampCenter(restY[0], 1, s.edges, vy), v: 0 };
+  let xS: SpringState = { x: clampCenter(restX[0], 1, edges, vx), v: 0 };
+  let yS: SpringState = { x: clampCenter(restY[0], 1, edges, vy), v: 0 };
   const panDamp = 1 - clamp(s.motion.smoothing, 0, 0.95) * 0.6;
   for (let i = 0; i < n; i++) {
     const tg = targets[i];
@@ -241,8 +247,8 @@ export function solveCamera(input: SolverInput): CameraPath {
     zS = springStep(zS, lz, Math.max(0.05, fz), dt);
     const zNow = Math.exp(zS.x);
     const fp = Math.max(0.05, Math.max(s.motion.inSpeed, s.motion.outSpeed) * panDamp);
-    const tcx = clampCenter(tg.cx, tg.zoom, s.edges, vx);
-    const tcy = clampCenter(tg.cy, tg.zoom, s.edges, vy);
+    const tcx = clampCenter(tg.cx, tg.zoom, edges, vx);
+    const tcy = clampCenter(tg.cy, tg.zoom, edges, vy);
     xS = springStep(xS, tcx, fp, dt);
     yS = springStep(yS, tcy, fp, dt);
     values[i] = [xS.x, yS.x, Math.max(1, zNow)];
@@ -265,7 +271,7 @@ export function solveCamera(input: SolverInput): CameraPath {
       const kz = clamp(best.zoom, 1, maxZ);
       const [ax, ay, az] = values[i];
       const z = Math.exp(lerp(Math.log(az), Math.log(kz), bestW));
-      values[i] = [lerp(ax, clampCenter(kx, kz, s.edges, vx), bestW), lerp(ay, clampCenter(ky, kz, s.edges, vy), bestW), z];
+      values[i] = [lerp(ax, clampCenter(kx, kz, edges, vx), bestW), lerp(ay, clampCenter(ky, kz, edges, vy), bestW), z];
       targets[i] = { ...targets[i], source: bestW > 0.5 ? 'manual' : targets[i].source };
     }
   }
@@ -273,7 +279,7 @@ export function solveCamera(input: SolverInput): CameraPath {
   // final clamp against the *actual* zoom so the frame never shows outside
   for (let i = 0; i < n; i++) {
     const v = values[i];
-    values[i] = [clampCenter(v[0], v[2], s.edges, vx), clampCenter(v[1], v[2], s.edges, vy), v[2]];
+    values[i] = [clampCenter(v[0], v[2], edges, vx), clampCenter(v[1], v[2], edges, vy), v[2]];
   }
 
   return { t0: 0, rate, values, regions: buildRegions(targets, rate) };

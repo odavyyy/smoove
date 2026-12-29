@@ -8,7 +8,9 @@ import type { EditorStore } from './store';
 import type { Player, StageView } from './player';
 import type { TimelineSel } from './timeline';
 import type { Annotation } from '@shared/project';
+import { applyMat } from '@core/camera/pose3d';
 import { edges, moveBy, resizeTo, visibleAt, type Corner } from '@core/annotations';
+import { toFlat } from '../render/compositor';
 import { drawOrder, textBox } from '../render/annotations';
 import { clamp } from '@core/math/easing';
 
@@ -49,10 +51,13 @@ export class StageOverlay {
     const v = this.player.view();
     if (!v) return null;
     const k = this.css(v);
-    const x = cssX / k; const y = cssY / k;
+    let x = cssX / k; let y = cssY / k;
     const inside = (b: Box, m = 0) => x >= b.x - m && x <= b.x + b.w + m && y >= b.y - m && y <= b.y + b.h + m;
     if (v.bubble && inside(v.bubble)) return { kind: 'webcam', id: null };
-    if (!inside(v.card)) return null;
+    const flat = toFlat(v, x, y);
+    if (!flat) return null;
+    ({ x, y } = flat);
+    if (!inside(v.tilt ? { x: v.dx, y: v.dy, w: v.dw, h: v.dh } : v.card)) return null;
     for (const a of drawOrder(this.store.edit.annotations).reverse()) {
       if (!visibleAt(a, v.t, v.frame)) continue;
       if (a.kind === 'arrow') {
@@ -77,10 +82,12 @@ export class StageOverlay {
     // with a manual zoom selected a plain click still means "zoom here"
     const pick = () => { if (cur.kind !== hit.kind || cur.id !== hit.id) this.opts.select(hit); };
     if (cur.kind !== 'keyframe') pick();
+    const start = { x: e.offsetX / k, y: e.offsetY / k };
     this.drag(e, this.player.canvas, pick, (dx, dy) => this.store.update((ed) => {
       if (hit.kind === 'webcam') { if (wc) { ed.webcam.x = clamp(wc.x + dx / k / v.W, wc.hw, 1 - wc.hw); ed.webcam.y = clamp(wc.y + dy / k / v.H, wc.hh, 1 - wc.hh); } return; }
       const i = ed.annotations.findIndex((a) => a.id === hit.id);
-      if (i >= 0 && from) { const m = moveBy(from, dx / k / v.dw, dy / k / v.dh); ed.annotations[i].x = m.x; ed.annotations[i].y = m.y; }
+      const d = this.flatDelta(v, start, dx / k, dy / k);
+      if (i >= 0 && from && d) { const m = moveBy(from, d.x / v.dw, d.y / v.dh); ed.annotations[i].x = m.x; ed.annotations[i].y = m.y; }
     }, true));
   }
 
@@ -98,8 +105,13 @@ export class StageOverlay {
     const tail = from?.kind === 'arrow' && corner === 'nw';
     const px = from?.kind === 'arrow' ? v.dx + (from.x + (tail ? 0 : from.w)) * v.dw : corner[1] === 'w' ? b.x : b.x + b.w;
     const py = from?.kind === 'arrow' ? v.dy + (from.y + (tail ? 0 : from.h)) * v.dh : corner[0] === 'n' ? b.y : b.y + b.h;
+    // the handle as seen on screen: a drag is measured from there
+    const seen = from && v.tilt ? applyMat(v.tilt.toCanvas, (px - v.dx) / v.dw, (py - v.dy) / v.dh) : { x: px, y: py };
+    if (!seen) return;
     this.drag(e, el, () => undefined, (dx, dy) => this.store.update((ed) => {
-      const x = px + dx / k; const y = py + dy / k;
+      const d = from ? this.flatDelta(v, seen, dx / k, dy / k) : { x: dx / k, y: dy / k };
+      if (!d) return;
+      const x = px + d.x; const y = py + d.y;
       const grow = Math.max(0.05, Math.hypot(x - cx, y - cy) / Math.max(1, Math.hypot(px - cx, py - cy)));
       if (!from) { ed.webcam.size = clamp(size0 * grow, 0.08, 0.8); return; }
       const i = ed.annotations.findIndex((a) => a.id === from.id);
@@ -107,6 +119,12 @@ export class StageOverlay {
       if (from.kind === 'text') ed.annotations[i].size = Math.round(clamp(from.size * grow, 12, 300));
       else Object.assign(ed.annotations[i], resizeTo(from, corner, (x - v.dx) / v.dw, (y - v.dy) / v.dh));
     }, true));
+  }
+
+  /** A pointer movement in canvas px, measured on the recorded screen (they differ when it is tilted). */
+  private flatDelta(v: StageView, from: { x: number; y: number }, dx: number, dy: number): { x: number; y: number } | null {
+    const a = toFlat(v, from.x, from.y); const b = toFlat(v, from.x + dx, from.y + dy);
+    return a && b && { x: b.x - a.x, y: b.y - a.y };
   }
 
   private drag(e: PointerEvent, el: HTMLElement, onStart: () => void, onMove: (dx: number, dy: number) => void): void {
@@ -136,7 +154,7 @@ export class StageOverlay {
     if (!b || !v) return;
     const cv = this.player.canvas;
     const k = this.css(v);
-    this.el.style.cssText = `left:${cv.offsetLeft + b.x * k}px;top:${cv.offsetTop + b.y * k}px;width:${b.w * k}px;height:${b.h * k}px`;
+    this.el.style.cssText = `left:${cv.offsetLeft + b.x * k}px;top:${cv.offsetTop + b.y * k}px;width:${b.w * k}px;height:${b.h * k}px${a && v.tilt ? tiltCss(v, b, k) : ''}`;
     const arrow = a?.kind === 'arrow';
     this.el.classList.toggle('line', arrow);
     this.handles.ne.hidden = this.handles.sw.hidden = arrow;
@@ -145,4 +163,13 @@ export class StageOverlay {
     put(this.handles.nw, fx ? 1 : 0, fy ? 1 : 0); put(this.handles.se, fx ? 0 : 1, fy ? 0 : 1);
     put(this.handles.ne, 1, 0); put(this.handles.sw, 0, 1);
   }
+}
+
+/** Lays the outline (placed flat) over the tilted screen: flat canvas px → 0..1 → tilted canvas px, in CSS px. */
+function tiltCss(v: StageView, b: Box, k: number): string {
+  const m = v.tilt!.toCanvas;
+  const col = (r: number) => { const a = m[r * 3] / v.dw; const c = m[r * 3 + 1] / v.dh; return [a, c, m[r * 3 + 2] - a * v.dx - c * v.dy]; };
+  const [X, Y, Z] = [col(0), col(1), col(2)];
+  const e = [X[0], Y[0], 0, Z[0] / k, X[1], Y[1], 0, Z[1] / k, 0, 0, 1, 0, X[2] * k, Y[2] * k, 0, Z[2]];
+  return `;transform-origin:${-b.x * k}px ${-b.y * k}px;transform:matrix3d(${e.map((n) => n.toFixed(10)).join(',')})`;
 }

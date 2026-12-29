@@ -2,6 +2,16 @@
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto usa [versionamento semântico](https://semver.org/lang/pt-BR/).
 
+## [0.1.4] — 2026-12-29
+
+### Adicionado
+- **Câmera 3D** (aba Zoom): a gravação vira um plano no espaço e a câmera muda de ângulo quando o zoom vai para outro lugar, com flutuação lenta, rastro de movimento e desfoque de profundidade. O ângulo pode ser automático ou fixo, e o fundo, preto ou o do projeto. É feita na edição: funciona em gravações antigas e pode ser desligada a qualquer momento.
+- **Qualidade da prévia** (ao lado de Exportar e em Ajustes → Desempenho): Alta, Média, Baixa ou Mínima enquanto o vídeo toca. No automático, ela diminui sozinha se o computador não acompanhar. Com o vídeo parado, a imagem volta à qualidade total, e a exportação não muda.
+- **Usar a placa de vídeo** (Ajustes → Desempenho): mostra a placa encontrada e permite desligá-la. Vale ao reabrir o app.
+
+### Alterado
+- **Prévia mais leve em monitores rápidos:** ela desenhava um quadro a cada atualização do monitor (240 por segundo num monitor de 240 Hz). Agora fica perto de 60.
+
 ## [0.1.3] — 2026-12-22
 
 ### Adicionado

@@ -6,7 +6,7 @@
  */
 import { Mp4FrameSource, httpReader } from '../media/mp4source';
 import { buildScene, outputSize, type Scene, type SceneCache } from '../render/scene';
-import { renderFrame, webcamTimeFor, registerCursorImage, screenView, webcamBubbleRect, type BubbleRect } from '../render/compositor';
+import { renderFrame, webcamTimeFor, registerCursorImage, screenView, toFlat, webcamBubbleRect, type BubbleRect } from '../render/compositor';
 import type { CameraPath } from '@core/camera/solver';
 import { framingAt } from '@core/webcam/framing';
 import { createSegmenter, MaskMaker } from '../analysis/vision';
@@ -14,6 +14,7 @@ import { outputToSource, totalOut } from '@core/time/timeline';
 import { projectToStream } from '@core/time/clock';
 import { duckAmount, mergeSpeech } from '@core/audio/mixgraph';
 import { playClickNow } from '../audio/clicks';
+import { AutoQuality, LEVELS, MIN_FRAME_MS, type PreviewQuality } from '@core/preview/quality';
 import type { EditorStore } from './store';
 import type { CapturedStream, VadData } from '@shared/project';
 
@@ -26,6 +27,8 @@ async function source(url: string): Promise<Mp4FrameSource> {
   await s.init();
   return s;
 }
+
+const even = (n: number) => Math.max(2, 2 * Math.round(n / 2));
 
 export class Player {
   outT = 0;
@@ -48,6 +51,7 @@ export class Player {
   private maskerFailed = false;
   private busy = false;
   private want: number | null = null;
+  private wantStill = false;
   private raf = 0;
   private lastWall = 0;
   private audio: Array<{ el: HTMLAudioElement; gain: GainNode; kind: 'mic' | 'system' | 'music' }> = [];
@@ -57,6 +61,14 @@ export class Player {
   private disposed = false;
   private resizeObs: ResizeObserver;
   private lastSrcT = 0;
+  private quality: PreviewQuality = 'auto';
+  private auto = new AutoQuality();
+  private tilted = false;
+  private sharpen: ReturnType<typeof setTimeout> | null = null;
+  /** Frames drawn since `from`, to know how fast the playback really runs. */
+  private pace = { from: 0, frames: 0 };
+  /** The level changed (chosen, or lowered by itself). */
+  onQuality?: () => void;
 
   constructor(private store: EditorStore, readonly canvas: HTMLCanvasElement, private box: HTMLElement) {
     this.ctx = canvas.getContext('2d', { alpha: false, desynchronized: true })!;
@@ -130,7 +142,6 @@ export class Player {
     const cap = 1920 / Math.max(W, H);
     if (cap < 1) { W = Math.round(W * cap); H = Math.round(H * cap); }
     W -= W % 2; H -= H % 2;
-    if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     this.canvas.style.width = `${W / dpr}px`;
     this.canvas.style.height = `${H / dpr}px`;
     const r = buildScene(this.store.project, s, W, H, this.cache);
@@ -140,9 +151,33 @@ export class Player {
     return this.scene;
   }
 
+  /** Index in LEVELS used while playing or dragging. */
+  get level(): number { return this.quality === 'auto' ? this.auto.level : LEVELS.findIndex((l) => l.id === this.quality); }
+  setQuality(q: PreviewQuality): void {
+    this.quality = q;
+    this.auto.reset();
+    this.pace.from = 0;
+    this.onQuality?.();
+    this.request();
+  }
+
+  /** Once per second of playback: lower the automatic quality if it is not keeping up. */
+  private measure(now: number): void {
+    const p = this.pace;
+    // hidden or minimised windows get few animation frames: that is not slowness
+    if (this.quality !== 'auto' || document.hidden) { p.from = 0; return; }
+    if (!p.from) { p.from = now + 400; p.frames = 0; return; } // opening the audio and seeking are not counted
+    if (now < p.from) { p.frames = 0; return; }
+    if (now - p.from < 1000) return;
+    const changed = this.auto.sample((p.frames * 1000) / (now - p.from));
+    p.from = changed ? 0 : now; p.frames = 0;
+    if (changed) this.onQuality?.();
+  }
+
   /** Render the frame at output time t (coalesces requests while busy). */
-  request(t = this.outT): void {
+  request(t = this.outT, still = false): void {
     this.want = t;
+    this.wantStill = still;
     if (!this.busy) void this.pump();
   }
 
@@ -152,14 +187,14 @@ export class Player {
       while (this.want !== null && !this.disposed) {
         const t = this.want;
         this.want = null;
-        await this.draw(t);
+        await this.draw(t, this.wantStill);
       }
     } catch (e) {
       if (!this.disposed) this.onError?.(`Falha na prévia: ${(e as Error).message}`);
     } finally { this.busy = false; }
   }
 
-  private async draw(outT: number): Promise<void> {
+  private async draw(outT: number, still: boolean): Promise<void> {
     await this.ensureAssets();
     if (this.disposed) return;
     const scene = this.ensureScene();
@@ -177,7 +212,20 @@ export class Player {
       if (this.disposed) return;
       if (cam && this.masker && this.store.edit.webcam.background.mode !== 'none') mask = this.masker.mask(cam, Math.round(performance.now()));
     }
-    renderFrame(this.ctx, scene, srcT, {
+    // the 3D camera changes how heavy a frame is: judge again
+    if (this.tilted !== !!scene.pose) { this.tilted = !!scene.pose; this.auto.reset(); this.pace.from = 0; this.onQuality?.(); }
+    // a still picture is always drawn at full quality, once things stop moving
+    const lv = LEVELS[this.level];
+    if (this.sharpen) { clearTimeout(this.sharpen); this.sharpen = null; }
+    const light = lv.scale < 1 && (this.playing || !still);
+    if (light && !this.playing) this.sharpen = setTimeout(() => { this.sharpen = null; if (!this.playing) this.request(this.outT, true); }, 180);
+    // same scene (camera, cursor, geometry), fewer pixels
+    const px = light ? { ...scene, width: even(scene.width * lv.scale), height: even(scene.height * lv.scale) } : scene;
+    // resizing clears the canvas, so only right before drawing
+    if (this.canvas.width !== px.width || this.canvas.height !== px.height) { this.canvas.width = px.width; this.canvas.height = px.height; }
+    this.pace.frames++;
+    renderFrame(this.ctx, px, srcT, {
+      samples: light ? lv.samples : undefined,
       screen: frame, screenW: this.screen.width, screenH: this.screen.height,
       webcam: cam, webcamW: cam?.displayWidth, webcamH: cam?.displayHeight, webcamMask: mask, images: this.images,
     });
@@ -190,6 +238,7 @@ export class Player {
   seek(t: number): void {
     this.outT = Math.max(0, Math.min(this.duration, t));
     this.lastSegIndex = -1;
+    this.pace.from = 0;
     this.onTime?.(this.outT);
     if (this.playing) for (const a of this.audio) a.el.pause();
     this.request();
@@ -207,9 +256,13 @@ export class Player {
     void this.actx?.resume();
     this.lastWall = performance.now();
     this.lastSegIndex = -1;
+    this.pace.from = 0;
     this.onState?.();
     const tick = (now: number) => {
       if (!this.playing) return;
+      this.raf = requestAnimationFrame(tick);
+      if (now - this.lastWall < MIN_FRAME_MS) return; // fast monitors: no use in drawing 240 times a second
+      this.measure(now);
       const dt = (now - this.lastWall) / 1000;
       this.lastWall = now;
       const prev = this.outT;
@@ -220,7 +273,6 @@ export class Player {
       this.clickSounds(prev, this.outT);
       this.onTime?.(this.outT);
       this.request();
-      this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
   }
@@ -228,6 +280,7 @@ export class Player {
     if (!this.playing) return;
     this.playing = false;
     cancelAnimationFrame(this.raf);
+    this.request(); // back to full quality
     for (const a of this.audio) a.el.pause();
     this.onState?.();
   }
@@ -287,7 +340,9 @@ export class Player {
   previewToSource(u: number, v: number): { x: number; y: number } | null {
     const g = this.view();
     if (!g) return null;
-    const x = (u * g.W - g.dx) / g.dw; const y = (v * g.H - g.dy) / g.dh;
+    const p = toFlat(g, u * g.W, v * g.H);
+    if (!p) return null;
+    const x = (p.x - g.dx) / g.dw; const y = (p.y - g.dy) / g.dh;
     return { x: Math.max(0, Math.min(1, x)), y: Math.max(0, Math.min(1, y)) };
   }
 
@@ -303,6 +358,7 @@ export class Player {
 
   dispose(): void {
     this.disposed = true;
+    if (this.sharpen) clearTimeout(this.sharpen);
     this.pause();
     this.resizeObs.disconnect();
     for (const a of this.audio) { a.el.pause(); a.el.src = ''; }

@@ -5,6 +5,7 @@ import { app } from 'electron';
 import type { RecordingSettings } from '@core/project/presets';
 import type { ExportSettings } from '@core/export/encoders';
 import { deepMerge } from '@core/project/manifest';
+import type { PreviewQuality } from '@core/preview/quality';
 import { writeJsonAtomic } from './project/store';
 
 export interface AppSettings {
@@ -15,6 +16,9 @@ export interface AppSettings {
   recording: RecordingSettings & { webcamId: string; micId: string; webcamQuality: '480p' | '720p' | '1080p' };
   export: ExportSettings;
   ui: { reduceMotion: boolean; showPerf: boolean };
+  preview: { quality: PreviewQuality };
+  /** enabled: takes effect at the next start (Chromium decides before opening a window). */
+  gpu: { enabled: boolean };
   privacy: { analyzeFacesLocally: boolean };
   /** autoCheck: look for a new version at startup and every 6 h (one GET to api.github.com). dismissed: version the user chose to skip the notice for. */
   updates: { autoCheck: boolean; dismissed: string };
@@ -35,6 +39,8 @@ export function defaultSettings(): AppSettings {
       gif: { fps: 15, width: 960, dither: 'sierra2_4a', loop: true },
     },
     ui: { reduceMotion: false, showPerf: true },
+    preview: { quality: 'auto' },
+    gpu: { enabled: true },
     privacy: { analyzeFacesLocally: true },
     updates: { autoCheck: true, dismissed: '' },
   };

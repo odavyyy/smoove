@@ -10,11 +10,13 @@
  */
 import type { CursorStyle, ClickStyle, ClickEvent, EditState } from '@shared/project';
 import { cameraAt } from '@core/camera/solver';
+import { applyMat, focalLength, invert, planeToCanvas, poseAt, type Mat3 } from '@core/camera/pose3d';
 import { cursorAt, pressAt, type CursorFrame } from '@core/cursor/smoothing';
 import { framingAt } from '@core/webcam/framing';
 import { projectToStream } from '@core/time/clock';
 import { clamp, lerp } from '@core/math/easing';
 import type { Scene } from './scene';
+import { drawPlane, contentBox, SUBFRAMES } from './plane3d';
 import { drawAnnotations, type AnnotationView } from './annotations';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -31,6 +33,8 @@ export interface FrameSources {
   webcamMask?: Img | null;
   /** Static background images keyed by data URL. */
   images?: Map<string, ImageBitmap | HTMLImageElement>;
+  /** Samples of the 3D camera's blur; the preview may use fewer. */
+  samples?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -80,12 +84,28 @@ export function cardRect(edit: EditState, W: number, H: number, srcW: number, sr
   return { x: (W - w) / 2, y: (H - h) / 2, w, h, r, cw: w, ch: h };
 }
 
-/** Where the recorded screen lands on the canvas at source time t. */
-export function screenView(scene: Scene, t: number, sw: number, sh: number): AnnotationView & { card: CardRect; zoom: number } {
+/** 3D camera: normalized screen position (0..1) → canvas px, and back. */
+export interface Tilt { toCanvas: Mat3; toScreen: Mat3 }
+
+function matrixAt(scene: Scene, card: CardRect, t: number): Mat3 {
+  const c3 = scene.edit.camera3d;
+  const cam = cameraAt(scene.camera, t);
+  cam.zoom *= c3.closer;
+  return planeToCanvas({ cw: card.cw, ch: card.ch, ox: card.x + card.w / 2, oy: card.y + card.h / 2, focal: focalLength(c3.perspective, scene.width, scene.height) }, cam, poseAt(scene.pose!, t));
+}
+
+/**
+ * Where the recorded screen lands on the canvas at source time t. With the 3D
+ * camera on, dx/dy/dw/dh describe the same screen before it is tilted.
+ */
+export function screenView(scene: Scene, t: number, sw: number, sh: number): AnnotationView & { card: CardRect; zoom: number; tilt: Tilt | null } {
   const card = cardRect(scene.edit, scene.width, scene.height, sw, sh);
   const cam = cameraAt(scene.camera, t);
+  if (scene.pose) cam.zoom *= scene.edit.camera3d.closer;
   const dw = card.cw * cam.zoom; const dh = card.ch * cam.zoom;
-  return { card, zoom: cam.zoom, dw, dh, dx: card.x + card.w / 2 - cam.cx * dw, dy: card.y + card.h / 2 - cam.cy * dh, unit: dh / 1080, frame: 1 / (scene.project.manifest.recording.screen.fps || 30) };
+  let tilt: Tilt | null = null;
+  if (scene.pose) { const m = matrixAt(scene, card, t); tilt = { toCanvas: m, toScreen: invert(m) }; }
+  return { card, tilt, zoom: cam.zoom, dw, dh, dx: card.x + card.w / 2 - cam.cx * dw, dy: card.y + card.h / 2 - cam.cy * dh, unit: dh / 1080, frame: 1 / (scene.project.manifest.recording.screen.fps || 30) };
 }
 
 // ---------------------------------------------------------------------------
@@ -94,10 +114,10 @@ export function screenView(scene: Scene, t: number, sw: number, sh: number): Ann
 // ---------------------------------------------------------------------------
 let bgCache: { key: string; canvas: OffscreenCanvas } | null = null;
 
-function paintBackground(c: Ctx, edit: EditState, W: number, H: number, card: CardRect, images?: FrameSources['images']): void {
+function paintBackground(c: Ctx, edit: EditState, W: number, H: number, card: CardRect, images: FrameSources['images'], cardShadow: boolean): void {
   const bg = edit.canvas.background;
   const img = bg.kind === 'image' && bg.imageDataUrl ? images?.get(bg.imageDataUrl) : undefined;
-  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, bg.imageDataUrl?.slice(-64), !!img, W, H, card, edit.canvas.shadow]);
+  const key = JSON.stringify([bg.kind, bg.colors, bg.angle, bg.blur, bg.imageDataUrl?.length, bg.imageDataUrl?.slice(-64), !!img, W, H, card, cardShadow && edit.canvas.shadow]);
   if (!bgCache || bgCache.key !== key) {
     const oc = new OffscreenCanvas(W, H);
     const g = oc.getContext('2d')!;
@@ -129,7 +149,7 @@ function paintBackground(c: Ctx, edit: EditState, W: number, H: number, card: Ca
       g.fillStyle = lg; g.fillRect(0, 0, W, H);
     }
     const sh = edit.canvas.shadow;
-    if (sh.enabled) {
+    if (cardShadow && sh.enabled) {
       const unit = Math.min(W, H) / 1080;
       g.shadowColor = `rgba(0,0,0,${sh.opacity})`;
       g.shadowBlur = sh.blur * unit;
@@ -502,7 +522,12 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   const sh = src.screenH || scene.project.manifest.recording.screen.height;
   const view = screenView(scene, t, sw, sh);
   const { card, dx, dy, dw, dh } = view;
-  paintBackground(c, edit, W, H, card, src.images);
+  if (view.tilt) {
+    drawTilted(c, scene, t, src, view, sw, sh);
+    drawWebcam(c, scene, t, src, W, H, unit);
+    return;
+  }
+  paintBackground(c, edit, W, H, card, src.images, true);
   const toCanvas = (vx: number, vy: number) => ({ x: dx + (vx / sw) * dw, y: dy + (vy / sh) * dh });
 
   c.save();
@@ -526,6 +551,57 @@ export function renderFrame(c: Ctx, scene: Scene, t: number, src: FrameSources):
   }
 
   drawWebcam(c, scene, t, src, W, H, unit);
+}
+
+/**
+ * 3D camera. The part of the screen the camera sees is drawn flat (with
+ * annotations, clicks and cursor) and then placed in space by the GPU.
+ */
+function drawTilted(c: Ctx, scene: Scene, t: number, src: FrameSources, view: ReturnType<typeof screenView>, sw: number, sh: number): void {
+  const W = scene.width; const H = scene.height;
+  const edit = scene.edit; const c3 = edit.camera3d;
+  const unit = Math.min(W, H) / 1080;
+  const { card } = view;
+  if (c3.blackBackground) { c.fillStyle = '#000'; c.fillRect(0, 0, W, H); } else paintBackground(c, edit, W, H, card, src.images, false);
+
+  // the shutter is centred on t; the last matrix is the exact instant
+  const shutter = clamp(c3.motionBlur, 0, 1) / 15;
+  const inv: Mat3[] = [];
+  const n = Math.min(SUBFRAMES, src.samples ?? SUBFRAMES);
+  for (let i = 0; i < n; i++) inv.push(shutter > 0 ? invert(matrixAt(scene, card, Math.max(0, t + shutter * ((i + 0.5) / n - 0.5)))) : view.tilt!.toScreen);
+  inv.push(view.tilt!.toScreen);
+
+  const box = contentBox(inv, W, H, view.dw, view.dh);
+  const { canvas, g } = box;
+  const v: AnnotationView = { ...view, dx: -box.u0 * box.pw, dy: -box.v0 * box.ph, dw: box.pw, dh: box.ph, unit: box.ph / 1080, card: { x: -box.u0 * box.pw, y: -box.v0 * box.ph, w: box.pw, h: box.ph } };
+  const k = box.pw / view.dw;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, canvas.width, canvas.height);
+  if (src.screen) g.drawImage(src.screen, v.dx, v.dy, v.dw, v.dh);
+  drawAnnotations(g, edit.annotations, t, v, src.screen, sw, sh);
+  drawPointer(g, scene, t, (x, y) => ({ x: v.dx + (x / sw) * v.dw, y: v.dy + (y / sh) * v.dh }), (card.ch / 1080) * k, view.zoom, canvas.width, canvas.height);
+  if (edit.canvas.inset.enabled) {
+    g.save();
+    roundRectPath(g, v.dx, v.dy, v.dw, v.dh, card.r * view.zoom * k);
+    g.lineWidth = 2 * edit.canvas.inset.width * unit * view.zoom * k; // half of it falls outside the plane
+    g.strokeStyle = hexAlpha(edit.canvas.inset.color, 0.18);
+    g.stroke();
+    g.restore();
+  }
+
+  const s = edit.canvas.shadow;
+  c.drawImage(drawPlane({
+    W, H, inv, box, planeW: view.dw, planeH: view.dh, radius: card.r * view.zoom,
+    depthBlur: clamp(c3.depthBlur, 0, 1) * 90 * unit,
+    shadow: s.enabled && !c3.blackBackground ? { opacity: s.opacity, blur: Math.max(1, s.blur * unit * view.zoom), offsetY: s.offsetY * unit * view.zoom } : null,
+  }), 0, 0);
+}
+
+/** Canvas px of the frame → canvas px of the flat view (dx/dy/dw/dh): the same without the 3D camera. Null = looking past the plane. */
+export function toFlat(v: ReturnType<typeof screenView>, x: number, y: number): { x: number; y: number } | null {
+  if (!v.tilt) return { x, y };
+  const p = applyMat(v.tilt.toScreen, x, y);
+  return p && { x: v.dx + p.x * v.dw, y: v.dy + p.y * v.dh };
 }
 
 /**

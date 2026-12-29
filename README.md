@@ -45,6 +45,9 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
   - Três modos independentes: por movimento, por clique ou por inatividade, cada um com seus ajustes.
   - Zooms manuais na linha do tempo, com curvas de easing.
   - A prévia e o vídeo final usam a mesma função, então o zoom sai igual nos dois.
+- **Câmera 3D**
+  - A gravação vira um plano no espaço, e a câmera muda de ângulo a cada zoom, com rastro de movimento e desfoque de profundidade.
+  - Feita na edição: liga e desliga quando quiser, inclusive em gravações antigas.
 - **Webcam**
   - Bolha em círculo, squircle, arredondada ou retângulo, com espelho, borda, sombra e filtros.
   - Fundo desfocado, colorido ou removido.
@@ -58,6 +61,7 @@ Tudo roda no seu computador: sem conta, sem upload, sem telemetria.
   - Dividir, aparar, remover e reordenar trechos.
   - Velocidade e rampas de velocidade, desfazer/refazer, quadro a quadro, formas de onda e zoom da linha do tempo.
   - Trilha de música com volume, fades e repetição.
+  - **Qualidade da prévia** ajustável, ou automática para PCs mais fracos, e opção de usar ou não a placa de vídeo.
 - **Exportação**
   - H.264, HEVC, AV1, VP9, ProRes ou GIF, com modos de qualidade, painel avançado, metadados e trecho.
   - **Só o cursor, com fundo transparente:** ProRes 4444 (.mov) ou WebM VP9, no tamanho e na posição da tela gravada, sem zoom nem fundo.

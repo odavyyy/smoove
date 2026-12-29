@@ -45,6 +45,9 @@ Everything runs on your computer: no account, no upload, no telemetry.
   - Three independent modes: on motion, on click or on inactivity, each with its own settings.
   - Manual zoom keyframes on the timeline, with easing curves.
   - Preview and export use the same function, so the zoom comes out the same in both.
+- **3D camera**
+  - The recording becomes a plane in space and the camera changes angle at every zoom, with motion blur and depth of field.
+  - Applied while editing: turn it on or off at any time, old recordings included.
 - **Webcam**
   - Circle, squircle, rounded or rectangle bubble, with mirror, border, shadow and filters.
   - Blurred, solid or removed background.
@@ -58,6 +61,7 @@ Everything runs on your computer: no account, no upload, no telemetry.
   - Split, trim, remove and reorder.
   - Speed and speed ramps, undo/redo, frame stepping and timeline zoom.
   - Music track with volume, fades and loop.
+  - Adjustable **preview quality**, or automatic for slower PCs, and a switch to use the video card or not.
 - **Export**
   - H.264, HEVC, AV1, VP9, ProRes or GIF, with quality modes, an advanced panel, metadata and range.
   - **Cursor only, transparent background:** ProRes 4444 (.mov) or WebM VP9, at the recorded screen's size and position, no zoom or background.

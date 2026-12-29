@@ -33,15 +33,20 @@ function endpoints(): Endpoints {
   return { api: 'https://api.github.com', downloads: `https://github.com/${REPO}/releases/download`, test: false };
 }
 
+/** Running from the single-file portable .exe (test builds included). */
+export function isPortable(): boolean {
+  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
+  // the variable is inherited by child processes; the real portable runs extracted in %TEMP%
+  const full = (p: string) => { try { return realpathSync.native(p).toLowerCase(); } catch { return resolve(p).toLowerCase(); } };
+  return app.isPackaged && !!portable && existsSync(portable) && full(process.execPath).startsWith(full(tmpdir()) + sep);
+}
+
 export function detectInstallType(devBuild: boolean, ends: Endpoints): InstallType {
   const forced = process.env.SMOOVE_UPDATE_TEST_INSTALL;
   if (ends.test && (forced === 'zip' || forced === 'devbuild')) return forced;
   if (!app.isPackaged) return 'dev';
   if (devBuild) return 'devbuild';
-  const portable = process.env.PORTABLE_EXECUTABLE_FILE;
-  // the variable is inherited by child processes; the real portable runs extracted in %TEMP%
-  const full = (p: string) => { try { return realpathSync.native(p).toLowerCase(); } catch { return resolve(p).toLowerCase(); } };
-  if (portable && existsSync(portable) && full(process.execPath).startsWith(full(tmpdir()) + sep)) return 'portable';
+  if (isPortable()) return 'portable';
   if (existsSync(join(dirname(process.execPath), `Uninstall ${app.getName()}.exe`))) return 'installed';
   return 'zip';
 }

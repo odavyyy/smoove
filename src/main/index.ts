@@ -21,16 +21,14 @@ import { resolveTarget, physicalDisplays, prewarmCapture, invalidateCaptureCache
 import { hookAvailable } from './capture/input';
 import { nowEpoch } from './capture/clock';
 import { startExport, cancelExport, registerExportIpc, exportTmpDir, exportActive } from './export/manager';
-import { Updater } from './updater';
+import { Updater, isPortable } from './updater';
+import { applyGpuSetting, gpuActive, gpuStatus } from './gpu';
 import { RELEASES_PAGE } from '@core/update/release';
 import { clampFps } from '@shared/fps';
 
 registerSchemePrivileges();
 app.setAppUserModelId(BRANDING.appId);
-// GPU: let Chromium use the GPU for canvas/video even on blocklisted drivers
-app.commandLine.appendSwitch('ignore-gpu-blocklist');
-app.commandLine.appendSwitch('enable-gpu-rasterization');
-app.commandLine.appendSwitch('enable-zero-copy');
+applyGpuSetting();
 
 const log = logger('main');
 let mainWin: BrowserWindow | null = null;
@@ -246,6 +244,16 @@ function registerIpc(): void {
     return { settings: s, hotkeyFailures: failed };
   });
 
+  // ---- video card
+  // the portable .exe deletes its extracted files when it closes, so it cannot reopen itself safely
+  handle('gpu:get', async () => ({ ...(await gpuStatus()), canRestart: !isPortable() }));
+  handle('app:restart', () => {
+    if (rec) throw new Error('Pare a gravação antes de reiniciar.');
+    if (exportActive()) throw new Error('Espere a exportação terminar antes de reiniciar.');
+    if (!isPortable()) app.relaunch();
+    app.quit();
+  });
+
   handle('diag:run', async (e) => {
     if (diagRunning) throw new Error('O diagnóstico já está rodando.');
     if (rec) throw new Error('Pare a gravação antes de rodar o diagnóstico.');
@@ -296,7 +304,8 @@ function registerIpc(): void {
     if (rec) throw new Error('Já existe uma gravação em andamento.');
     const ff = await ffmpegPath();
     const probe = await getProbe();
-    const encoders = probe.encoders.filter((x) => x.codec === 'h264' && x.works && x.id !== 'h264_mf').map((x) => x.id);
+    const encoders = probe.encoders.filter((x) => x.codec === 'h264' && x.works && x.id !== 'h264_mf')
+      .sort((a, b) => (gpuActive() ? 0 : Number(a.hardware) - Number(b.hardware))).map((x) => x.id);
     const target = await resolveTarget(ff, o.source);
     const fps = clampFps(o.fps);
     const s = new RecordingSession({ ffmpeg: ff, target, fps, scale: o.scale, backend: o.backend, encoders, name: o.name, cursorOnly: !!o.cursorOnly });
@@ -465,7 +474,7 @@ function registerIpc(): void {
       req.settings = { ...req.settings, codec: fmt.codec, container: fmt.container, encoder: fmt.encoder, width: sc.width - (sc.width % 2), height: sc.height - (sc.height % 2) };
     }
     const codec = req.settings.container === 'gif' ? 'gif' : req.settings.codec;
-    const pick = pickEncoder(probe, codec, codec === 'gif' ? 'gif' : req.settings.encoder);
+    const pick = pickEncoder(probe, codec, codec === 'gif' ? 'gif' : req.settings.encoder, gpuActive());
     if (!pick || !encoderInfo(pick.id)) {
       const reasons = probe.encoders.filter((x) => x.codec === codec).map((x) => `${x.label}: ${x.reason ?? 'ok'}`).join('; ');
       throw new Error(`Nenhum encoder funcional para ${codec.toUpperCase()} nesta máquina. ${reasons}`);
@@ -478,7 +487,7 @@ function registerIpc(): void {
       jobId: `job-${Date.now().toString(36)}`,
       project, edit: req.edit, settings: req.settings, encoderId: pick.id, fallbackReason: pick.fallbackReason,
       ffmpeg: ff, outPath: req.outPath, tmpDir: exportTmpDir(), appName: `${BRANDING.productName} ${BRANDING.version}`,
-      assets: visionAssets(),
+      assets: visionAssets(), noGpu: !gpuActive(),
       media: { screen: abs(r.screen.file)!, webcam: abs(r.webcam?.file), mic: abs(r.mic?.file), system: abs(r.system?.file), music },
       range: req.range,
     };

@@ -35,7 +35,7 @@ async function loadImages(urls: string[]): Promise<Map<string, ImageBitmap>> {
   return m;
 }
 
-async function run(job: ExportJob, tryGpu = !api.noGpuReadback): Promise<void> {
+async function run(job: ExportJob, tryGpu = !api.noGpuReadback && !job.noGpu): Promise<void> {
   cancelled = false;
   const t0 = performance.now();
   const s = job.settings;

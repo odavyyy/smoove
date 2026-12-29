@@ -59,6 +59,10 @@ export function defaultEditState(duration: number): EditState {
       edges: 'clamp',
       maxZoom: 4,
     },
+    camera3d: {
+      enabled: false, mode: 'auto', intensity: 0.65, yaw: 22, pitch: 8, roll: 3, perspective: 0.6, drift: 0.4,
+      changeEvery: 7, closer: 1.15, motionBlur: 0.5, depthBlur: 0.4, blackBackground: true,
+    },
     webcam: {
       enabled: true,
       shape: 'circle',
