@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smoove: você clica, a câmera vai atrás</title>
+<meta name="description" content="Gravador de tela grátis para Windows, com zoom automático, cursor suave e câmera 3D. Roda no seu PC, sem conta. Código aberto.">
+<meta name="theme-color" content="#0e0f13">
+<meta property="og:type" content="website"><meta property="og:locale" content="pt_BR">
+<meta property="og:url" content="https://odavyyy.github.io/smoove/">
+<meta property="og:title" content="Smoove: você clica, a câmera vai atrás">
+<meta property="og:description" content="Gravador de tela grátis para Windows, com zoom automático, cursor suave e câmera 3D. Código aberto.">
+<meta property="og:image" content="https://odavyyy.github.io/smoove/img/compartilhar.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/logo.svg"><link rel="preload" href="fonte/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Geist;font-weight:100 900;font-display:swap;src:url(fonte/geist-latin.woff2) format("woff2")}
+:root{color-scheme:dark;--fundo:#0e0f13;--sup:#15171c;--alto:#1c1f26;--linha:#2b303b;--txt:#e8eaef;--sec:#a3a9b6;--menta:#7cf2c2;--tinta:#052019;--e:cubic-bezier(.16,1,.3,1)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--fundo);color:var(--txt);font:17px/1.6 Geist,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-underline-offset:3px}img,video{max-width:100%;height:auto;display:block}
+:focus-visible{outline:3px solid var(--menta);outline-offset:3px}
+.w{max-width:1160px;margin:0 auto;padding:0 24px}
+header .w{display:flex;align-items:center;gap:10px;height:72px;font-weight:600;font-size:18px}
+header img{width:32px}header nav{margin-left:auto;display:flex;font-weight:400;font-size:15px;color:var(--sec)}
+header nav a{text-decoration:none;padding:12px}header nav a:last-child{margin-right:-12px}header nav a:hover{color:var(--txt)}
+.hero{display:grid;grid-template-columns:5fr 7fr;gap:52px;align-items:center;padding-top:36px;padding-bottom:76px}
+h1{font-size:clamp(42px,5.6vw,66px);line-height:1.03;letter-spacing:-.04em;margin:0 0 20px;font-weight:650;text-wrap:balance}
+.hero p{font-size:19px;color:var(--sec);margin:0 0 28px;max-width:30em}
+.bts{display:flex;flex-wrap:wrap;gap:12px}
+.bt{display:inline-flex;align-items:center;min-height:50px;padding:0 22px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--linha);transition:background-color .15s}
+.bt:hover{background:var(--alto)}.bt.p{background:var(--menta);border-color:var(--menta);color:var(--tinta)}.bt.p:hover{background:#a3f7d5}
+.nota{font-size:14px!important;margin:16px 0 0!important}
+/* prévia que dá para mexer */
+.demo{border:1px solid var(--linha);border-radius:14px;overflow:hidden;background:var(--sup)}
+.cab{display:flex;align-items:center;gap:10px;padding:11px 16px;border-bottom:1px solid var(--linha);font-size:14px;color:var(--sec)}
+.cab b{color:var(--txt);font-weight:600}.cab span{margin-left:auto;text-align:right}
+.palco{position:relative;aspect-ratio:16/9;overflow:hidden;background:var(--bg,#1d4a4a);transition:background-color .3s;container-type:inline-size;cursor:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.palco:focus-visible{outline-offset:-3px}
+.cartao{position:absolute;inset:6.5%;border-radius:1.4cqw;overflow:hidden}
+.d3 .cartao{inset:0;overflow:visible;border-radius:0}
+/* desenhada no dobro do tamanho: continua nítida com zoom */
+.tela{position:absolute;left:0;top:0;width:200%;height:200%;transform-origin:0 0;border-radius:2.4cqw;overflow:hidden;background:#f6f7f9;color:#1b1f27;font-size:3.4cqw;line-height:1.35;display:grid;grid-template-columns:19% 1fr}
+.lado{background:#fff;border-right:1px solid #e3e6eb;padding:3.4cqw 2.4cqw;color:#5d6574;display:flex;flex-direction:column;gap:2.2cqw}.lado b{color:#1b1f27}.lado i{font-style:normal;background:#e4f7ef;color:#0b6b4a;border-radius:1.2cqw;margin:0 -1.2cqw;padding:.8cqw 1.2cqw;font-weight:600}
+.meio{padding:3.4cqw 3.6cqw;display:flex;flex-direction:column;gap:2.6cqw}
+.topo{display:flex;align-items:center;justify-content:space-between;font-size:5.4cqw;font-weight:700;letter-spacing:-.02em}.topo span{font-size:3.3cqw;letter-spacing:0;font-weight:600;background:#17473a;color:#fff;border-radius:1.4cqw;padding:1.2cqw 2.4cqw}
+.cols{flex:1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:2.2cqw}.col{background:#eaedf1;border-radius:2cqw;padding:1.9cqw;display:flex;flex-direction:column;gap:1.6cqw}.col>b{font-size:3.2cqw}
+.it{background:#fff;border-radius:1.4cqw;padding:2.4cqw 2cqw;display:flex;gap:1.6cqw;align-items:flex-start;font-weight:600;font-size:3.5cqw}
+.it::before{content:"";flex:none;width:4cqw;height:4cqw;margin-top:.3cqw;border-radius:1cqw;border:.4cqw solid #bcc3ce}
+.it.ok{color:#737b89;text-decoration:line-through}.it.ok::before{background:#16a36a no-repeat center/70% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2.6'%3E%3Cpath d='m3 8.5 3.3 3.3L13 5'/%3E%3C/svg%3E");border-color:#16a36a}
+.alvo{position:absolute;inset:0;z-index:3}
+.seta{position:absolute;left:0;top:0;width:7cqw;z-index:2;transform-origin:0 0;pointer-events:none;overflow:visible}
+.seta path{fill:#0d0d0f;stroke:#fff}.classico .seta path{fill:#fff;stroke:#111}
+.seta circle{display:none;fill:#7cf2c2;opacity:.45}.destaque .seta circle{display:block}
+.onda{position:absolute;width:9cqw;height:9cqw;margin:-4.5cqw;border-radius:50%;border:.7cqw solid #1fbf87;z-index:1;pointer-events:none;animation:onda .6s var(--e) forwards}@keyframes onda{from{transform:scale(.2)}to{transform:scale(1.5);opacity:0}}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 22px;padding:14px 16px;border-top:1px solid var(--linha);font-size:14px;color:var(--sec)}
+.ctl div{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.ctl em{font-style:normal;margin-right:4px}
+.ctl button{font:inherit;color:var(--txt);background:none;border:1px solid var(--linha);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}.ctl button:hover{background:var(--alto)}
+.ctl button[aria-pressed=true]{background:#24443b;border-color:var(--menta)}
+.ctl .cor{width:36px;padding:0;border:7px solid var(--sup);border-radius:12px;background:var(--k)!important}.ctl .cor[aria-pressed=true]{border-color:var(--sup);box-shadow:0 0 0 2px var(--menta)}
+section{padding:76px 0;border-top:1px solid var(--linha)}
+h2{font-size:clamp(30px,4vw,42px);line-height:1.1;letter-spacing:-.035em;margin:0 0 30px;font-weight:650;text-wrap:balance}
+.faz{display:grid;grid-template-columns:1fr 1fr;gap:28px 56px;margin:0;padding:0;list-style:none}.faz strong{display:block;font-size:19px;font-weight:600}.faz span{color:var(--sec)}
+.nao{margin:38px 0 0;color:var(--sec);max-width:52em}.nao strong{color:var(--txt)}
+.telas{display:grid;grid-template-columns:1fr 1fr;gap:30px 24px}figure{margin:0}figure img,figure video{width:100%;border-radius:10px;border:1px solid var(--linha);background:#000}figcaption{margin-top:10px;color:var(--sec);font-size:15px}
+.larga{grid-column:1/-1}
+.aviso{background:var(--menta);color:var(--tinta);border:0}.aviso :focus-visible{outline-color:var(--tinta)}.aviso ul{display:grid;grid-template-columns:repeat(3,1fr);gap:36px;margin:0;padding:0;list-style:none}.aviso strong{display:block;font-size:19px;font-weight:650;margin-bottom:4px}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--linha);padding:13px 14px 13px 0;text-align:left;vertical-align:top}th{font-weight:600}td{color:var(--sec)}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:56px}.dois p{color:var(--sec);margin:0 0 16px}
+footer{padding:40px 0 56px;border-top:1px solid var(--linha);color:var(--sec);font-size:15px}footer .w{display:flex;align-items:center;gap:18px}footer img{width:48px}footer p{margin:0}
+@media(max-width:900px){.hero,.dois,.telas,.faz,.aviso ul{grid-template-columns:1fr}.hero{gap:34px;padding-top:12px;padding-bottom:56px}section{padding:56px 0}.aviso ul{gap:24px}.dois{gap:44px}}
+@media(max-width:480px){.w{padding:0 18px}.cab{display:block;line-height:1.45}.cab span{display:block;text-align:left}header nav a:first-child{display:none}.bt{flex:1 1 100%;justify-content:center}.ctl{gap:12px}.ctl div{width:100%}.ctl em{width:62px}.ctl button{min-height:40px;padding:0 11px}.ctl .cor{width:40px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.onda{display:none}html{scroll-behavior:auto}}
+</style></head><body>
+<header><div class="w"><img src="img/logo.svg" alt="" width="32" height="32"><span>Smoove</span><nav><a href="#faz">O que faz</a><a href="#antes">Avisos</a><a href="https://github.com/odavyyy/smoove">Código</a></nav></div></header>
+<main>
+<div class="w hero"><div><h1>Você clica, a câmera vai atrás</h1>
+<p>Um gravador de tela para Windows que dá zoom onde a coisa acontece. Você grava normal, e ele monta o movimento. Clique na telinha para sentir como é.</p>
+<div class="bts"><a class="bt p" href="https://github.com/odavyyy/smoove/releases/latest">Baixar para Windows</a><a class="bt" href="https://github.com/odavyyy/smoove">Ver o código</a></div>
+<p class="nota">Grátis e sem cadastro, para Windows 10 e 11 de 64 bits. O download fica no GitHub. <a href="#antes">Leia os avisos antes</a>.</p></div>
+<div class="demo" id="demo"><div class="cab"><b>Clique em qualquer lugar</b><span>demonstração, não grava nada</span></div>
+<div class="palco" id="palco" tabindex="0" role="button" aria-label="Demonstração do zoom. Aperte Enter para a câmera ir até o próximo ponto."><div class="cartao" id="cartao"><div class="tela" id="tela" aria-hidden="true">
+<div class="lado"><b>Festa da Bia</b><i>Tarefas</i><span>Convidados</span><span>Compras</span><span>Músicas</span></div>
+<div class="meio"><div class="topo">Tarefas da festa<span>Nova tarefa</span></div><div class="cols">
+<div class="col"><b>A fazer</b><div class="it">Comprar balões</div><div class="it">Pedir as caixas de som</div><div class="it">Chamar a tia Lu</div><div class="it">Separar os copos</div></div>
+<div class="col"><b>Fazendo</b><div class="it">Encomendar o bolo</div><div class="it">Escolher as músicas</div><div class="it">Montar a lista de compras</div></div>
+<div class="col"><b>Pronto</b><div class="it ok">Reservar o salão</div><div class="it ok">Mandar convites</div><div class="it ok">Combinar o horário</div></div></div></div>
+<svg class="seta" id="seta" viewBox="0 0 24 24"><circle cx="5" cy="5" r="15"/><path d="M4.2 3.3c-.3-.9.5-1.7 1.4-1.3l13.6 6c1 .4.9 1.9-.1 2.2l-5.5 1.7a1.300 1.300 0 0 0-.8.8l-1.900 5.400c-.4 1-1.800 1-2.100 0z" stroke-width="1.500" stroke-linejoin="round"/></svg><div class="alvo" id="alvo"></div></div></div></div>
+<div class="ctl"><div id="camera" role="group" aria-label="Câmera"><em>Câmera</em></div><div id="cursor" role="group" aria-label="Cursor"><em>Cursor</em></div><div id="fundo" role="group" aria-label="Fundo"><em>Fundo</em></div></div></div></div>
+
+<section id="faz"><div class="w"><h2>O que ele faz, sem enrolação</h2><ul class="faz">
+<li><strong>Zoom que se vira sozinho</strong><span>Segue os seus cliques ou o movimento do mouse. Se quiser mandar, você põe o zoom na linha do tempo.</span></li>
+<li><strong>Câmera 3D</strong><span>A tela inclina e muda de ângulo a cada zoom. Liga depois de gravar, até em gravação antiga.</span></li>
+<li><strong>Cursor que muda depois</strong><span>O mouse é gravado separado do vídeo. Troque a forma, o tamanho e a suavidade sem gravar de novo.</span></li>
+<li><strong>Corta as pausas</strong><span>Acha os momentos sem fala, sem mouse e sem nada mudando na tela. Você confere, e ele remove ou acelera.</span></li>
+<li><strong>Tapa o que não pode aparecer</strong><span>Cubra, desfoque ou pixele uma área. Também tem texto, seta, caixa e destaque.</span></li>
+<li><strong>Webcam junto</strong><span>Em círculo ou retângulo, com o fundo desfocado ou removido. Arraste para onde ficar melhor.</span></li>
+<li><strong>Em pé ou deitado</strong><span>A mesma gravação sai em 16:9 ou em 9:16, com a câmera acompanhando o mouse.</span></li>
+<li><strong>Só o cursor</strong><span>Exporta o mouse com fundo transparente, para colocar por cima de um vídeo do OBS, por exemplo.</span></li></ul>
+<p class="nao"><strong>O que ele não faz:</strong> transmissão ao vivo, guardar vídeo na nuvem ou criar link para compartilhar. Não tem versão para Mac, Linux nem celular. A câmera 3D vale para o vídeo inteiro, não só para um trecho.</p></div></section>
+
+<section><div class="w"><h2>Dá uma olhada</h2><div class="telas">
+<figure class="larga"><video src="img/camera-3d.mp4" poster="img/capa.webp" width="1120" height="630" controls muted loop playsinline preload="none" aria-label="Vídeo sem som: um quadro de tarefas filmado pela câmera 3D"></video><figcaption>Câmera 3D, exportada pelo próprio Smoove. Vídeo sem som, 14 segundos.</figcaption></figure>
+<figure><img src="img/editor.webp" width="1280" height="800" alt="Editor com a prévia, a linha do tempo e os ajustes do cursor" loading="lazy"><figcaption>Editor, com os ajustes do cursor</figcaption></figure>
+<figure><img src="img/camera-3d.webp" width="1280" height="800" alt="Editor com a câmera 3D ligada e a tela inclinada na prévia" loading="lazy"><figcaption>Câmera 3D ligada na aba Zoom</figcaption></figure>
+<figure><img src="img/gravar.webp" width="1280" height="800" alt="Tela de nova gravação, com escolha de tela, webcam e microfone" loading="lazy"><figcaption>Antes de gravar</figcaption></figure>
+<figure><img src="img/exportar.webp" width="1280" height="800" alt="Tela de exportação com formato, resolução e resultado" loading="lazy"><figcaption>Exportar</figcaption></figure></div>
+<p class="nao">Telas do app de verdade, com tarefas e nomes inventados. A cena foi montada para esta página.</p></div></section>
+
+<section class="aviso" id="antes"><div class="w"><h2>Papo reto antes de baixar</h2><ul>
+<li><strong>O Windows vai desconfiar</strong>O app não tem assinatura digital, então pode aparecer um aviso azul. Baixe só pelo GitHub. Lá também tem uma lista para <a href="https://github.com/odavyyy/smoove#instalação">conferir se o arquivo é o original</a>.</li>
+<li><strong>Foi testado em um PC só</strong>Windows 11, placa RTX 5060 Ti e um monitor. Placas AMD e Intel ainda não foram testadas. O instalador também não: a versão portátil foi.</li>
+<li><strong>PC fraco sofre no 3D</strong>A prévia baixa a qualidade sozinha. Mas, sem placa de vídeo, exportar com a câmera 3D demora bastante.</li></ul></div></section>
+
+<section><div class="w dois"><div><h2>Sua gravação fica no seu PC</h2><p>Não temos servidor. Não tem conta, envio de vídeo nem coleta de uso. A câmera e o microfone só abrem quando você escolhe um.</p><p>O código é aberto: quem quiser pode conferir.</p></div>
+<table><tr><th scope="col">Quando</th><th scope="col">O app fala com</th></tr><tr><td>Gravar, editar e exportar</td><td>Ninguém</td></tr><tr><td>Ao abrir e a cada 6 horas</td><td>GitHub, só para ver se há versão nova. Dá para desligar.</td></tr><tr><td>Se você mandar atualizar</td><td>GitHub, para baixar o arquivo</td></tr></table></div></section>
+
+<section><div class="w dois"><div><h2>De onde veio</h2><p>O Smoove foi feito em cima do <a href="https://github.com/moego0/Mouse-Studio">Mouse Studio</a>, de moego0. Usa o FFmpeg para gerar os vídeos e o MediaPipe para a webcam.</p></div>
+<div><h2>Licença</h2><p>O código do Smoove é <a href="https://github.com/odavyyy/smoove/blob/main/LICENSE">MIT</a>: pode usar, mudar e compartilhar. O FFmpeg vem junto como programa separado, com <a href="https://github.com/odavyyy/smoove/blob/main/THIRD_PARTY_NOTICES.md">licença própria</a>.</p></div></div></section>
+</main>
+<footer><div class="w"><img src="img/logo.svg" alt="" width="48" height="48"><p>Feito por <a href="https://github.com/odavyyy">Davy</a>. Achou um problema? <a href="https://github.com/odavyyy/smoove/issues">Conta pra gente</a>.</p></div></footer>
+<script>
+const $=i=>document.getElementById(i),palco=$('palco'),cartao=$('cartao'),tela=$('tela'),seta=$('seta'),alvo=$('alvo'),itens=[...tela.querySelectorAll('.it')];
+const parado=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const angulos=[[-24,9,-3],[26,-7,3],[-20,-12,4],[22,12,-4]];
+let d3=false,classico=false,vez=0,mexeu=false,solta=0,visivel=true,ligado=false,antes=0;
+// valor e velocidade de cada mola; alvo em "para"
+const est={x:[.5,0],y:[.5,0],z:[1,0],g:[0,0],i:[0,0],r:[0,0],cx:[.55,0],cy:[.62,0]};
+const para={x:.5,y:.5,z:1,g:0,i:0,r:0,cx:.55,cy:.62};
+function grupo(id,lista,aplica,cor){const g=$(id);lista.forEach((it,n)=>{const b=document.createElement('button');b.type='button';
+if(cor){b.className='cor';b.style.setProperty('--k',it[1]);b.ariaLabel=b.title=it[0]}else b.textContent=it[0];
+b.setAttribute('aria-pressed',n===0);b.onclick=()=>{for(const o of g.querySelectorAll('button'))o.setAttribute('aria-pressed',o===b);aplica(it[1])};g.append(b)})}
+function angulo(){const a=d3?angulos[vez%4]:[0,0,0],k=para.z>1?1:.7;[para.g,para.i,para.r]=a.map(v=>v*k)}
+grupo('camera',[['Plana',false],['3D',true]],v=>{d3=v;palco.classList.toggle('d3',v);angulo();liga()});
+grupo('cursor',[['Fluido',''],['Clássico','classico'],['Destaque','destaque']],v=>{classico=v==='classico';palco.classList.remove('classico','destaque');if(v)palco.classList.add(v)});
+grupo('fundo',[['Verde','#1d4a4a'],['Azul','#24385f'],['Areia','#cdb58f'],['Coral','#c8604f'],['Preto','#000000']],v=>palco.style.setProperty('--bg',v),true);
+function longe(){para.x=para.y=.5;para.z=1;angulo();liga()}
+function clica(x,y){para.cx=para.x=x;para.cy=para.y=y;para.z=2;vez++;angulo();
+const o=document.createElement('div');o.className='onda';o.style.left=x*100+'%';o.style.top=y*100+'%';tela.append(o);setTimeout(()=>o.remove(),650);
+const L=tela.offsetWidth,A=tela.offsetHeight;for(const it of itens){let l=0,t=0;for(let e=it;e&&e!==tela;e=e.offsetParent){l+=e.offsetLeft;t+=e.offsetTop}
+if(x*L>l&&x*L<l+it.offsetWidth&&y*A>t&&y*A<t+it.offsetHeight)it.classList.toggle('ok')}
+clearTimeout(solta);solta=setTimeout(longe,3200);liga()}
+const ponto=e=>{const x=e.offsetX/alvo.offsetWidth,y=e.offsetY/alvo.offsetHeight;return e.target===alvo&&x>=0&&x<=1&&y>=0&&y<=1?[x,y]:null};
+palco.addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;const p=ponto(e);if(!p)return;mexeu=true;[para.cx,para.cy]=p;liga()});
+palco.addEventListener('click',e=>{const p=ponto(e);mexeu=true;if(p)clica(...p);else longe()});
+// roteiro que roda até a pessoa mexer; também é o que o Enter usa
+const roteiro=[[.5,.36],[.9,.1],[.27,.5],[.75,.36]];let passo=0;
+const proximo=()=>clica(...roteiro[passo++%roteiro.length]);
+palco.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();mexeu=true;proximo()}});
+function sozinho(){if(mexeu)return;if(visivel&&!document.hidden){const[x,y]=roteiro[passo%roteiro.length];para.cx=x;para.cy=y;liga();setTimeout(()=>{if(!mexeu)proximo()},900)}setTimeout(sozinho,5200)}
+function mola(k,f,dt){const s=est[k],w=2*Math.PI*f;s[1]+=(w*w*(para[k]-s[0])-2*w*s[1])*dt;s[0]+=s[1]*dt;return Math.abs(para[k]-s[0])+Math.abs(s[1])}
+function pinta(){const L=cartao.offsetWidth,A=cartao.offsetHeight,z=est.z[0];let x=est.x[0],y=est.y[0];
+// plana: a câmera não passa da borda da tela
+if(!d3){const m=.5/z;x=Math.min(1-m,Math.max(m,x));y=Math.min(1-m,Math.max(m,y))}
+const e=z*(d3?.86:1);
+tela.style.transform=`translate(${L/2}px,${A/2}px) perspective(${L*1.3}px) rotateX(${est.i[0]}deg) rotateY(${est.g[0]}deg) rotateZ(${est.r[0]}deg) scale(${e/2}) translate(${-x*L*2}px,${-y*A*2}px)`;
+const t=classico?0:Math.max(-14,Math.min(14,est.cx[1]*7));
+seta.style.transform=`translate(${est.cx[0]*L*2}px,${est.cy[0]*A*2}px) rotate(${t}deg) scale(${1/Math.pow(z,.25)}) translate(-17%,-10%)`}
+function quadro(t){let falta=0,dt=Math.min(.05,(t-antes)/1000);antes=t;
+if(parado){for(const k in para)est[k]=[para[k],0]}else for(let n=0;n<4;n++){falta=0;for(const k of['x','y','z'])falta+=mola(k,.75,dt/4);for(const k of['g','i','r'])falta+=mola(k,.6,dt/4)/30;for(const k of['cx','cy'])falta+=mola(k,classico?6:2.6,dt/4)}
+pinta();if(falta>.002&&visivel)requestAnimationFrame(quadro);else ligado=false}
+function liga(){if(ligado)return;ligado=true;antes=performance.now();requestAnimationFrame(quadro)}
+new IntersectionObserver(e=>{visivel=e[0].isIntersecting;if(visivel)liga()}).observe(palco);
+new ResizeObserver(pinta).observe(palco);
+if(!parado)setTimeout(sozinho,1200);
+</script></body></html>
